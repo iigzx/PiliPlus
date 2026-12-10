@@ -259,6 +259,11 @@ abstract final class SettingBoxKey {
       saveReply = 'saveReply',
       appFont = 'appFont',
       foldDepth = 'foldDepth';
+
+  // ---- 自动签到模块 ----
+  static const String enableCheckin = 'enableCheckin',
+      checkinSilent = 'checkinSilent';
+  // 每个任务的开关 key 为 'checkinTask_<taskId>'，由 Pref.taskEnabled 动态读写。
 }
 
 abstract final class LocalCacheKey {
@@ -266,7 +271,10 @@ abstract final class LocalCacheKey {
       blackMids = 'blackMids',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
-      timeStamp = 'timeStamp';
+      timeStamp = 'timeStamp',
+      // 自动签到：上次成功运行的日期 yyyy-MM-dd、历史记录
+      lastCheckinDate = 'lastCheckinDate',
+      checkinHistory = 'checkinHistory';
 }
 
 abstract final class VideoBoxKey {

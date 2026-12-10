@@ -38,6 +38,12 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get extraSettings => [
+  NormalModel(
+    title: '自动签到',
+    subtitle: 'B 站大会员 / 大积分 / Biu 币',
+    leading: const Icon(Icons.check_circle_outline),
+    onTap: () => Get.toNamed('/checkin'),
+  ),
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(
       title: '退出时最小化',

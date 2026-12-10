@@ -1126,4 +1126,36 @@ abstract final class Pref {
 
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
+
+  // ---- 自动签到模块 ----
+  static bool get enableCheckin =>
+      _setting.get(SettingBoxKey.enableCheckin, defaultValue: false);
+
+  static set enableCheckin(bool value) =>
+      _setting.put(SettingBoxKey.enableCheckin, value);
+
+  /// 静默模式：不弹成功通知，只写历史。
+  static bool get checkinSilent =>
+      _setting.get(SettingBoxKey.checkinSilent, defaultValue: true);
+
+  static set checkinSilent(bool value) =>
+      _setting.put(SettingBoxKey.checkinSilent, value);
+
+  static bool taskEnabled(String taskId) =>
+      _setting.get('checkinTask_$taskId', defaultValue: true);
+
+  static void setTaskEnabled(String taskId, bool value) =>
+      _setting.put('checkinTask_$taskId', value);
+
+  static String? get lastCheckinDate =>
+      _localCache.get(LocalCacheKey.lastCheckinDate) as String?;
+
+  static set lastCheckinDate(String value) =>
+      _localCache.put(LocalCacheKey.lastCheckinDate, value);
+
+  static List<dynamic> get checkinHistory =>
+      (_localCache.get(LocalCacheKey.checkinHistory) as List?) ?? const [];
+
+  static set checkinHistory(List<dynamic> value) =>
+      _localCache.put(LocalCacheKey.checkinHistory, value);
 }
