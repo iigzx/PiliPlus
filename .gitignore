@@ -152,3 +152,6 @@ dist
 test*
 !/test/
 !/test/**
+
+# 本地构建产物
+artifacts/

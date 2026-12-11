@@ -62,10 +62,16 @@ lib/pages/checkin/view.dart 设置 / 状态页
 
 ## 验证状态
 
-- 本机无 Dart/Flutter SDK（项目要求 Flutter 3.47.9），未跑 `dart analyze` / `flutter build`。
-- 已用 GitHub Actions 做静态分析：`.github/workflows/checkin-analyze.yml`（`flutter pub get` + `dart analyze lib`），
-  push 到相关路径或手动触发即可，无需本地 SDK。
-- 本地已做静态校验：括号/引号配对、import 路径存在、`CheckinHttp` 方法调用与参数个数一致、
-  任务 `run(Account)` 签名一致、无重复类名。
-- 接口行为需真实账号实跑确认：尤其 Biu 币的 `csrf_token` 能否直接复用该账号主域的 `bili_jct`
-  （浏览器里是 `.biligame.com` 域下的 SSO cookie，客户端里没有这份 cookie）。
+- **编译已验证**：GitHub Actions `Build` run `48690307929`（commit `8e9a9d0`）Android + Windows 两个 job 全部 `success`，
+  5 个产物（3 个 APK + portable zip + setup exe）体积与远端记录逐字节一致。
+- 产物里 `libapp.so` 已确认包含 `CheckinService` / `CheckinRegistry` / `CheckinHttp` / `CheckinPage`
+  与四个任务类（`VipExperienceTask`、`VipPrivilegeTask`、`BigPointTask`、`BiuCoinTask`），路由 `/checkin`、
+  开关 `enableCheckin` / `checkinSilent` 均已编入。
+- 注：`dart analyze lib` 对本仓库不适用——`common/widgets/**/dyn_*.dart` 等文件依赖定制 Flutter fork 的 API，
+  官方 SDK 会报 159 个无关错误，故 `checkin-analyze.yml` 已移除，以 `Build` 编译结果为准。
+- 首次 CI 编译暴露的 15 个类型/API 错误已全部修复（`const` 构造器里用 `DateTime.now()`、
+  `Get.snackbar` 不存在、`material.dart` 与 `material_ui` 符号冲突、`NormalModel.onTap` 签名、
+  `Request.request` 无 `method` 参数等）。
+- **仍需真实账号实跑确认**：Biu 币的 `csrf_token` 能否复用该账号主域的 `bili_jct`
+  （浏览器里那份额外 cookie 属于 `.biligame.com` 域，客户端拿不到）。若失败，`BiuCoinTask` 会返回
+  `rejected` 并在页面上显示后端原话，不影响其余三个任务。
