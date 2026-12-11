@@ -1141,8 +1141,8 @@ abstract final class Pref {
   static set checkinSilent(bool value) =>
       _setting.put(SettingBoxKey.checkinSilent, value);
 
-  static bool taskEnabled(String taskId) =>
-      _setting.get('checkinTask_$taskId', defaultValue: true);
+  static bool taskEnabled(String taskId, {bool def = true}) =>
+      _setting.get('checkinTask_$taskId', defaultValue: def);
 
   static void setTaskEnabled(String taskId, bool value) =>
       _setting.put('checkinTask_$taskId', value);

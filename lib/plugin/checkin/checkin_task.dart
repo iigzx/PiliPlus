@@ -28,8 +28,11 @@ abstract class CheckinTask {
   /// 展示名。
   String get title;
 
-  /// 是否启用，读取设置页 `checkinTask_<id>` 开关，默认开启。
-  bool get enabled => Pref.taskEnabled(id);
+  /// 没有显式开关记录时的默认值。子类可覆写为 false（例如客户端拿不到登录态的任务）。
+  bool get defaultEnabled => true;
+
+  /// 是否启用，读取设置页 `checkinTask_<id>` 开关。
+  bool get enabled => Pref.taskEnabled(id, def: defaultEnabled);
 
   /// 执行签到，返回结果。
   Future<CheckinResult> run(Account account);

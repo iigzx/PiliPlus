@@ -60,6 +60,22 @@ lib/pages/checkin/view.dart 设置 / 状态页
 - 自动：App 启动时 `CheckinService.maybeRunOnStartup()`（需 `Pref.enableCheckin`、有登录账号、今天未跑）。
 - 手动：设置 → 其它设置 → 自动签到 → 立即签到（全部账号）。
 
+## 踩过的坑（改这块前必读）
+
+1. **Hive 读出来的是 `_Map<dynamic, dynamic>`**。`fromJson` 的参数必须是 `Map`
+   而不是 `Map<String, dynamic>`，否则 `as Map<String, dynamic>` 在启动时抛
+   `type '_Map<dynamic, dynamic>' is not a subtype of type 'Map<String, dynamic>'`。
+   这个异常发生在 `Get.find<CheckinService>()` 期间（`main.dart` 里、`runApp` 之前），
+   **表现是进程起来了但窗口永远不出现**，看起来像"启动失败"。历史记录为空时不会触发，
+   所以第一次跑完、第二次启动才炸。
+2. **历史反序列化必须整体 try/catch**，单条坏数据只能丢弃，绝不能冒泡。
+3. `/x/vip/privilege/my` 的 `data` 是 `{list: [...]}`，不是 `[...]`。
+4. 大积分的 `dress-view` 走 `score/task/complete/v2`；旧 `complete` 只给 `bonus`/`privilege`，
+   用错会回 -500「服务器异常」。
+5. App 端大积分接口要带 `buvid`，缺了部分任务直接 -500。
+6. Biu 币 h5 接口只认 `.biligame.com` 域的 SESSDATA，客户端登录只写 `.bilibili.com`，
+   实测恒 -101，因此该任务 `defaultEnabled = false`。
+
 ## 日志
 
 `CheckinLog` 始终写盘，不依赖「设置 → 日志」开关（那个只在 `Pref.enableLog` 打开后写

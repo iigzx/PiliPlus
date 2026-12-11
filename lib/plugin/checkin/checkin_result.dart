@@ -61,17 +61,28 @@ class CheckinResult {
     'at': at.millisecondsSinceEpoch,
   };
 
-  factory CheckinResult.fromJson(Map<String, dynamic> json) => CheckinResult(
-    taskId: json['taskId'] as String,
-    title: json['title'] as String,
+  /// 反序列化。
+  ///
+  /// 签名刻意用 `Map`（不是 `Map<String, dynamic>`）：Hive 里读出来的是
+  /// `_Map<dynamic, dynamic>`，直接用 `as Map<String, dynamic>` 会在启动时抛
+  /// 类型转换异常——历史记录一旦非空，App 就再也起不来。
+  factory CheckinResult.fromJson(Map json) => CheckinResult(
+    taskId: json['taskId']?.toString() ?? '',
+    title: json['title']?.toString() ?? '',
     status: CheckinStatus.values.firstWhere(
       (e) => e.name == json['status'],
       orElse: () => CheckinStatus.failed,
     ),
-    message: json['message'] as String? ?? '',
-    accountMid: json['accountMid'] as int? ?? 0,
-    at: DateTime.fromMillisecondsSinceEpoch(json['at'] as int? ?? 0),
+    message: json['message']?.toString() ?? '',
+    accountMid: _asInt(json['accountMid']),
+    at: DateTime.fromMillisecondsSinceEpoch(_asInt(json['at'])),
   );
+
+  static int _asInt(Object? v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse('$v') ?? 0;
+  }
 
   @override
   String toString() =>

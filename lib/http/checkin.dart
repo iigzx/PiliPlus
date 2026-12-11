@@ -279,6 +279,35 @@ abstract final class CheckinHttp {
 
   static Future<Map<String, dynamic>> biuBalance(Account account) =>
       _biu(account, 'currency/balance');
+
+  /// 尝试让 biligame 域拿到登录态。
+  ///
+  /// B 站登录后 SSO 会在 `.biligame.com` 也写一份 SESSDATA / bili_jct，
+  /// 但客户端登录只写 `.bilibili.com`，所以 h5 接口一律 -101。
+  /// 这里用该账号的 cookie jar 访问一次 `app.biligame.com`，若服务端下发
+  /// Set-Cookie，jar 会按域存下来，后续请求就能带上。
+  ///
+  /// 返回：jar 里是否已出现 biligame 域的 SESSDATA。
+  static Future<bool> biuWarmup(Account account) async {
+    try {
+      await Request().get(
+        'https://app.biligame.com/',
+        options: Options(extra: {'account': account}),
+      );
+    } catch (_) {
+      // 落地页打不开也不影响后面的判定
+    }
+    try {
+      final cookies = await account.cookieJar.loadForRequest(
+        Uri.parse('https://line1-h5-mobile-api.biligame.com/api/h5/game/center'),
+      );
+      return cookies.any(
+        (c) => c.name == 'SESSDATA' && c.value.isNotEmpty,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 /// 网络层异常。任务层据此返回 CheckinStatus.failed。

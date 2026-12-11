@@ -17,6 +17,11 @@ class BiuCoinTask extends CheckinTask {
   @override
   String get title => '游戏中心 Biu 币';
 
+  /// 默认关闭：h5 接口只认 `.biligame.com` 域的 SESSDATA，客户端登录拿不到这份 cookie，
+  /// 实测恒返回 -101。留着开关是为了以后 SSO 打通时能一键启用。
+  @override
+  bool get defaultEnabled => false;
+
   static int _rewardSum(dynamic rewards) {
     if (rewards is! List) return 0;
     var sum = 0;
@@ -38,8 +43,21 @@ class BiuCoinTask extends CheckinTask {
     }
     CheckinLog.i(tag, 'biuSignInfo -> code=${info['code']}');
     if (info['code'] == -101) {
-      CheckinLog.w(tag, 'biu session invalid (-101)');
-      return skip('登录态失效，请重新登录');
+      // 先试一次 SSO 预热：访问 app.biligame.com 让 jar 收下 .biligame.com 的 cookie
+      final warmed = await CheckinHttp.biuWarmup(account);
+      CheckinLog.i(tag, 'warmup: biligame SESSDATA=$warmed');
+      if (warmed) {
+        try {
+          info = await CheckinHttp.biuSignInfo(account);
+          CheckinLog.i(tag, 'biuSignInfo retry -> code=${info['code']}');
+        } on CheckinHttpError catch (e) {
+          CheckinLog.w(tag, 'biuSignInfo retry failed: ${e.message}');
+        }
+      }
+    }
+    if (info['code'] == -101) {
+      CheckinLog.w(tag, 'biu -101: 客户端没有 .biligame.com 登录态');
+      return skip('Biu 币需 biligame 域登录态，客户端拿不到（默认关闭）');
     }
     if (info['code'] != 0) {
       CheckinLog.w(tag, 'biuSignInfo code=${info['code']} ${info['message'] ?? ''}');

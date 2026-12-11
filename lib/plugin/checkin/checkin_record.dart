@@ -17,10 +17,31 @@ class CheckinRecord {
     'results': results.map((e) => e.toJson()).toList(),
   };
 
-  factory CheckinRecord.fromJson(Map<String, dynamic> json) => CheckinRecord(
-    at: DateTime.fromMillisecondsSinceEpoch(json['at'] as int? ?? 0),
-    results: (json['results'] as List<dynamic>? ?? [])
-        .map((e) => CheckinResult.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+  /// 反序列化。签名用 `Map` 而非 `Map<String, dynamic>`：Hive 读出来的是
+  /// `_Map<dynamic, dynamic>`，强转会抛异常并让启动崩溃（见 [CheckinResult.fromJson]）。
+  factory CheckinRecord.fromJson(Map json) {
+    final raw = json['results'];
+    final results = <CheckinResult>[];
+    if (raw is List) {
+      for (final e in raw) {
+        if (e is Map) {
+          try {
+            results.add(CheckinResult.fromJson(e));
+          } catch (_) {
+            // 单条坏数据不该拖垮整段历史
+          }
+        }
+      }
+    }
+    return CheckinRecord(
+      at: DateTime.fromMillisecondsSinceEpoch(_asInt(json['at'])),
+      results: results,
+    );
+  }
+
+  static int _asInt(Object? v) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse('$v') ?? 0;
+  }
 }

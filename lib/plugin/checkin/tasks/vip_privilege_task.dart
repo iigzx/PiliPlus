@@ -39,7 +39,18 @@ class VipPrivilegeTask extends CheckinTask {
       return fail('权益清单返回 ${list['code']}');
     }
 
-    final items = (list['data'] as List?) ?? const [];
+    // data 有两种形态：`{list: [...]}`（web 接口实际返回）或直接 `[...]`。
+    // 只按 List 转会在真账号上抛类型异常，必须两种都认。
+    final data = list['data'];
+    final List items;
+    if (data is List) {
+      items = data;
+    } else if (data is Map && data['list'] is List) {
+      items = data['list'] as List;
+    } else {
+      CheckinLog.w(tag, 'unexpected data shape: ${data.runtimeType}');
+      items = const [];
+    }
     final claimed = <String>[];
     final failed = <String>[];
     var skipped = 0;

@@ -33,9 +33,21 @@ class CheckinService extends GetxService {
   }
 
   void _loadHistory() {
-    history.value = Pref.checkinHistory
-        .map((e) => CheckinRecord.fromJson(e as Map<String, dynamic>))
-        .toList();
+    // 历史反序列化绝不能抛：这里在 Get.find 期间执行，抛出去就是启动即崩。
+    final list = <CheckinRecord>[];
+    try {
+      for (final e in Pref.checkinHistory) {
+        if (e is! Map) continue;
+        try {
+          list.add(CheckinRecord.fromJson(e));
+        } catch (err) {
+          CheckinLog.w('Service', 'skip bad history record: $err');
+        }
+      }
+    } catch (err) {
+      CheckinLog.e('Service', 'load history failed: $err');
+    }
+    history.value = list;
   }
 
   void _saveHistory() {

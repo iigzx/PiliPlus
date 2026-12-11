@@ -65,8 +65,9 @@ class _CheckinPageState extends State<CheckinPage> {
             ...tasks.map(
               (task) => SetSwitchItem(
                 title: task.title,
+                subtitle: task.defaultEnabled ? null : '默认关闭：需要额外登录态',
                 setKey: 'checkinTask_${task.id}',
-                defaultVal: true,
+                defaultVal: task.defaultEnabled,
               ),
             ),
 
