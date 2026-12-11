@@ -20,6 +20,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Ensure unzip is available
+        # flutter-action 在 windows-latest 上解压 SDK 依赖 unzip，偶发缺失导致 exit 127
+        run: choco install unzip -y --no-progress
+
       - name: Setup flutter
         uses: subosito/flutter-action@v2
         with:
