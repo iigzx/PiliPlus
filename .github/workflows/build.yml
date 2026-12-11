@@ -84,13 +84,35 @@ jobs:
 
             - name: Write key
               if: github.event_name == 'workflow_dispatch'
+              env:
+                  KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.SIGN_KEYSTORE_BASE64 }}
+                  KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
+                  ALIAS_VAL: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEY_ALIAS }}
+                  KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
               run: |
-                  if [ ! -z "${{ secrets.SIGN_KEYSTORE_BASE64 }}" ]; then
-                    echo "${{ secrets.SIGN_KEYSTORE_BASE64 }}" | base64 --decode > android/app/key.jks
+                  if [ -n "$KEYSTORE_B64" ]; then
+                    echo "$KEYSTORE_B64" | base64 --decode > android/app/key.jks
                     echo storeFile='key.jks' >> android/key.properties
-                    echo storePassword='${{ secrets.KEYSTORE_PASSWORD }}' >> android/key.properties
-                    echo keyAlias='${{ secrets.KEY_ALIAS }}' >> android/key.properties
-                    echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> android/key.properties
+                    echo storePassword="$KEYSTORE_PASS" >> android/key.properties
+                    echo keyAlias="$ALIAS_VAL" >> android/key.properties
+                    echo keyPassword="$KEY_PASS" >> android/key.properties
+                    echo "keystore written: $(stat -c%s android/app/key.jks) bytes, alias=$ALIAS_VAL"
+                  else
+                    echo "::warning::keystore secret missing -> APK 将使用 debug 签名，无法覆盖安装官方版"
+                  fi
+
+            - name: Verify signing config
+              if: github.event_name == 'workflow_dispatch'
+              run: |
+                  if [ -f android/key.properties ]; then
+                    echo "=== key.properties (password masked) ==="
+                    sed -E 's/(storePassword|keyPassword)=.*/\1=***/' android/key.properties
+                    echo "=== keystore fingerprint ==="
+                    keytool -list -v -keystore android/app/key.jks \
+                      -storepass "$(grep storePassword android/key.properties | cut -d= -f2)" 2>/dev/null \
+                      | grep -E 'Alias name|Valid from|SHA1:|SHA256:' | head -6
+                  else
+                    echo "::warning::android/key.properties 不存在，本次构建为 debug 签名"
                   fi
 
             - name: Set and Extract version
