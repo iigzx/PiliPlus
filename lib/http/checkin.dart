@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:dio/dio.dart';
 
 /// 签到相关接口。
@@ -20,6 +21,12 @@ abstract final class CheckinHttp {
   static const String _bpSign = '/pgc/activity/score/task/sign2';
   static const String _bpCombine = '/x/vip_point/task/combine';
   static const String _bpReceive = '/pgc/activity/score/task/receive/v2';
+  static const String _bpCompleteV2 = '/pgc/activity/score/task/complete/v2';
+  static const String _bpCompleteOnce = '/pgc/activity/score/task/complete';
+  static const String _bpDeliver = '/pgc/activity/deliver/task/complete';
+  static const String _bpMallEvent =
+      'https://show.bilibili.com/api/activity/fire/common/event/dispatch';
+  static const String _bpMallEventId = 'hevent_oy4b7h3epeb';
 
   // App 端「大积分」接口需要成套参数，缺 build 时「观看剧集」类任务会被拒。
   static const String _appBuild = '8800100';
@@ -38,6 +45,8 @@ abstract final class CheckinHttp {
     'disable_rcmd': '0',
     'statistics': _appStatistics,
     'csrf': account.csrf,
+    // buvid 由 web 端 App 请求一并带上；缺它时部分任务接口直接回 -500。
+    'buvid': Pref.buvid,
   };
 
   static Options _opts(Account account, {Map<String, String>? headers}) => Options(
@@ -157,11 +166,11 @@ abstract final class CheckinHttp {
         ),
       );
 
-  /// 完成浏览类任务（装扮商城），以及一次性福利 bonus / privilege。
+  /// 一次性福利 bonus / privilege，走旧 complete 接口。
   static Future<Map<String, dynamic>> bpComplete(Account account, String taskCode) =>
       _call(
         () => Request().post(
-          '/pgc/activity/score/task/complete',
+          _bpCompleteOnce,
           queryParameters: _appQuery(account),
           data: <String, dynamic>{
             'taskCode': taskCode,
@@ -175,11 +184,44 @@ abstract final class CheckinHttp {
         ),
       );
 
+  /// 装扮商城（dress-view）：必须走 complete/v2，用旧 complete 会回 -500「服务器异常」。
+  static Future<Map<String, dynamic>> bpCompleteV2(
+    Account account,
+    String taskCode,
+  ) =>
+      _call(
+        () => Request().post(
+          _bpCompleteV2,
+          queryParameters: _appQuery(account),
+          data: <String, dynamic>{
+            'taskCode': taskCode,
+            ..._appQuery(account),
+          },
+          options: Options(
+            extra: {'account': account},
+            contentType: Headers.formUrlEncodedContentType,
+            headers: _referer,
+          ),
+        ),
+      );
+
+  /// 会员购（vipmallview）：show 域的事件接口，JSON body，不需要 referer。
+  static Future<Map<String, dynamic>> bpMallEvent(Account account) => _call(
+    () => Request().post(
+      _bpMallEvent,
+      data: jsonEncode({'csrf': account.csrf, 'eventId': _bpMallEventId}),
+      options: Options(
+        extra: {'account': account},
+        contentType: Headers.jsonContentType,
+      ),
+    ),
+  );
+
   /// 完成频道页浏览（追番 / 影视），上报前需停留 10 秒。
   static Future<Map<String, dynamic>> bpView(Account account, String position) =>
       _call(
         () => Request().post(
-          '/pgc/activity/deliver/task/complete',
+          _bpDeliver,
           queryParameters: _appQuery(account),
           data: <String, dynamic>{
             'position': position,

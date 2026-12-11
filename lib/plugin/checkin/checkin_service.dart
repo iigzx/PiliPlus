@@ -1,3 +1,4 @@
+import 'package:PiliPlus/plugin/checkin/checkin_log.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_record.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_registry.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_result.dart';
@@ -68,15 +69,26 @@ class CheckinService extends GetxService {
     try {
       final accounts = Accounts.account.values.where((a) => a.isLogin).toList();
       final tasks = CheckinRegistry.enabled;
+      CheckinLog.i(
+        'Service',
+        'run start: accounts=${accounts.map((a) => a.mid).join(",")} '
+            'tasks=${tasks.map((t) => t.id).join(",")} notify=$notify',
+      );
 
       for (final account in accounts) {
         currentMid.value = account.mid;
         for (final task in tasks) {
           task.bindAccount(account.mid);
           try {
-            results.add(await task.run(account));
-          } catch (e) {
+            final r = await task.run(account);
+            results.add(r);
+            CheckinLog.i(
+              'Service',
+              'mid=${account.mid} ${task.id} → ${r.status.name} ${r.message}',
+            );
+          } catch (e, st) {
             results.add(task.fail('未预期错误：$e'));
+            CheckinLog.e('Service', 'mid=${account.mid} ${task.id} threw: $e\n$st');
           }
         }
       }
@@ -89,6 +101,12 @@ class CheckinService extends GetxService {
       if (record.allOk) {
         Pref.lastCheckinDate = _today();
       }
+      final failedCount = results.where((e) => e.status == CheckinStatus.failed).length;
+      CheckinLog.i(
+        'Service',
+        'run done: ${accounts.length} accounts, ${results.length} results, '
+            'failed=$failedCount allOk=${record.allOk}',
+      );
       if (notify) _notify(record);
       debugPrint(
         '[CheckinService] ${accounts.length} accounts, ${results.length} results, allOk=${record.allOk}',
@@ -100,9 +118,21 @@ class CheckinService extends GetxService {
     }
   }
 
+  /// 弹一个紧凑摘要，明细留给页面历史与日志文件——整串结果塞进 toast 会被裁掉。
   void _notify(CheckinRecord record) {
-    final lines = record.results.map((e) => e.toString()).toList();
-    final title = record.allOk ? '自动签到完成' : '自动签到有失败项';
-    SmartDialog.showToast('$title\n${lines.join('\n')}');
+    final total = record.results.length;
+    final okCount = record.results.where((e) => e.isOk).length;
+    final bad = record.results.where((e) => e.status == CheckinStatus.failed).length;
+    final title = bad == 0 ? '自动签到完成' : '自动签到有失败项';
+    final badNames = record.results
+        .where((e) => e.status == CheckinStatus.failed)
+        .map((e) => '${e.title}(mid ${e.accountMid})')
+        .take(3)
+        .join('、');
+    SmartDialog.showToast(
+      bad == 0
+          ? '$title：$okCount/$total 项正常'
+          : '$title：$okCount/$total 正常，$bad 项失败\n$badNames',
+    );
   }
 }

@@ -60,6 +60,18 @@ lib/pages/checkin/view.dart 设置 / 状态页
 - 自动：App 启动时 `CheckinService.maybeRunOnStartup()`（需 `Pref.enableCheckin`、有登录账号、今天未跑）。
 - 手动：设置 → 其它设置 → 自动签到 → 立即签到（全部账号）。
 
+## 日志
+
+`CheckinLog` 始终写盘，不依赖「设置 → 日志」开关（那个只在 `Pref.enableLog` 打开后写
+`.pili_logs.json`，且 release 下 logger 级别是 warning，签到正常流程不会留痕）。
+
+- 位置：`<appSupport>/logs/checkin.log`
+  - Windows：`%APPDATA%\com.example\piliplus\logs\checkin.log`
+  - Android：应用私有目录 `files/logs/checkin.log`
+- 内容：每次运行的头尾、每个任务的 HTTP 返回码与 message、复查结果、异常栈。
+- 页面里「查看签到日志」直接读最近 300 行，可选中复制、可清空。
+- 单文件超过 512 KB 自动轮转成 `.1`。
+
 ## 验证状态
 
 - **编译已验证**：GitHub Actions `Build` run `48690307929`（commit `8e9a9d0`）Android + Windows 两个 job 全部 `success`，

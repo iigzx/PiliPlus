@@ -1,4 +1,5 @@
 import 'package:PiliPlus/http/checkin.dart';
+import 'package:PiliPlus/plugin/checkin/checkin_log.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_result.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_task.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
@@ -16,15 +17,21 @@ class VipExperienceTask extends CheckinTask {
 
   @override
   Future<CheckinResult> run(Account account) async {
-    if (!await isVip(account)) return skip('非大会员');
+    final tag = 'VipExp/${account.mid}';
+    if (!await isVip(account)) {
+      CheckinLog.i(tag, 'skip: not vip');
+      return skip('非大会员');
+    }
     try {
       final j = await CheckinHttp.vipExpAdd(account);
       final code = j['code'];
+      CheckinLog.i(tag, 'vipExpAdd -> code=$code msg=${j['message']}');
       if (code == 0) return ok('+10 经验');
       if (code == 235004) return already('刚刚已领过');
       if (code == 235006) return skip('今天还没看视频，看完再领');
       return fail('领取失败（$code ${j['message'] ?? ''}）'.trim());
     } on CheckinHttpError catch (e) {
+      CheckinLog.e(tag, 'vipExpAdd failed: ${e.message}');
       return fail('网络错误：${e.message}');
     }
   }

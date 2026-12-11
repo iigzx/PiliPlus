@@ -1,4 +1,5 @@
 import 'package:PiliPlus/http/checkin.dart';
+import 'package:PiliPlus/plugin/checkin/checkin_log.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_result.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_task.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
@@ -27,16 +28,21 @@ class BiuCoinTask extends CheckinTask {
 
   @override
   Future<CheckinResult> run(Account account) async {
+    final tag = 'BiuCoin/${account.mid}';
     Map<String, dynamic> info;
     try {
       info = await CheckinHttp.biuSignInfo(account);
     } on CheckinHttpError catch (e) {
+      CheckinLog.e(tag, 'biuSignInfo failed: ${e.message}');
       return fail('读取签到信息失败：${e.message}');
     }
+    CheckinLog.i(tag, 'biuSignInfo -> code=${info['code']}');
     if (info['code'] == -101) {
+      CheckinLog.w(tag, 'biu session invalid (-101)');
       return skip('登录态失效，请重新登录');
     }
     if (info['code'] != 0) {
+      CheckinLog.w(tag, 'biuSignInfo code=${info['code']} ${info['message'] ?? ''}');
       return fail('签到信息返回 ${info['code']}');
     }
 
@@ -49,6 +55,7 @@ class BiuCoinTask extends CheckinTask {
     if (data?['can_sign_in'] == 1) {
       try {
         final j = await CheckinHttp.biuSign(account);
+        CheckinLog.i(tag, 'biuSign -> ${j['code']} ${j['message'] ?? ''}');
         if (j['code'] == 0) {
           final reward = (j['data'] as Map?)?['reward'] as Map?;
           final num = _rewardSum(reward?['rewards']);
@@ -86,6 +93,7 @@ class BiuCoinTask extends CheckinTask {
           if (id == null) continue;
           try {
             final j = await CheckinHttp.biuTaskReward(account, '$id');
+            CheckinLog.i(tag, 'biuTaskReward($id) -> ${j['code']} ${j['message'] ?? ''}');
             if (j['code'] == 0) {
               gained += _rewardSum(t['reward_rule_list']);
               claimed++;
@@ -114,6 +122,7 @@ class BiuCoinTask extends CheckinTask {
       // 余额非关键，忽略
     }
 
+    CheckinLog.i(tag, 'done: ${notes.join("，")} failed=$failed');
     if (gained > 0) notes.add('本次 +$gained');
     if (failed) return fail(notes.join('，'));
     if (notes.any((n) => n.contains('签到 +'))) return ok(notes.join('，'));

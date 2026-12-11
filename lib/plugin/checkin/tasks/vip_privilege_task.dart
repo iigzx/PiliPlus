@@ -1,4 +1,5 @@
 import 'package:PiliPlus/http/checkin.dart';
+import 'package:PiliPlus/plugin/checkin/checkin_log.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_result.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_task.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
@@ -22,11 +23,16 @@ class VipPrivilegeTask extends CheckinTask {
 
   @override
   Future<CheckinResult> run(Account account) async {
-    if (!await isVip(account)) return skip('非大会员');
+    final tag = 'VipPrivilege/${account.mid}';
+    if (!await isVip(account)) {
+      CheckinLog.i(tag, 'skip: not vip');
+      return skip('非大会员');
+    }
     Map<String, dynamic> list;
     try {
       list = await CheckinHttp.vipPrivilege(account);
     } on CheckinHttpError catch (e) {
+      CheckinLog.e(tag, 'vipPrivilege failed: ${e.message}');
       return fail('读取权益清单失败：${e.message}');
     }
     if (list['code'] != 0) {
@@ -53,6 +59,7 @@ class VipPrivilegeTask extends CheckinTask {
 
       try {
         final j = await CheckinHttp.vipReceive(account, type);
+        CheckinLog.i(tag, 'receive type=$type -> ${j['code']} ${j['message'] ?? ''}');
         if (j['code'] == 0) {
           claimed.add('$type');
         } else {
@@ -63,6 +70,7 @@ class VipPrivilegeTask extends CheckinTask {
       }
     }
 
+    CheckinLog.i(tag, 'claimed=${claimed.join(",")} failed=${failed.join(",")} skipped=$skipped');
     if (claimed.isNotEmpty) {
       return ok('领取 ${claimed.length} 项：${claimed.join('、')}');
     }

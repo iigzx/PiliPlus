@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
+import 'package:PiliPlus/plugin/checkin/checkin_log.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_record.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_registry.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_service.dart';
@@ -92,6 +93,12 @@ class _CheckinPageState extends State<CheckinPage> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text('正在处理账号 $mid …', style: const TextStyle(fontSize: 12)),
                     ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _showLogDialog,
+                    icon: const Icon(Icons.description_outlined, size: 18),
+                    label: const Text('查看签到日志'),
+                  ),
                 ],
               );
             }),
@@ -114,8 +121,54 @@ class _CheckinPageState extends State<CheckinPage> {
     );
   }
 
-  Widget _buildRecord(CheckinRecord record) {
-    final time = record.at;
+  Future<void> _showLogDialog() async {
+    final path = await CheckinLog.path;
+    final text = await CheckinLog.tail(maxLines: 300);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('签到日志', style: TextStyle(fontSize: 16)),
+        content: SizedBox(
+          width: 720,
+          height: 460,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                path,
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    text,
+                    style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await CheckinLog.clear();
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('清空'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecord(CheckinRecord record) {    final time = record.at;
     final p = (n) => n.toString().padLeft(2, '0');
     final stamp = '${time.month}/${time.day} ${p(time.hour)}:${p(time.minute)}';
     final ok = record.allOk;
