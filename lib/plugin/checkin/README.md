@@ -75,6 +75,17 @@ lib/pages/checkin/view.dart 设置 / 状态页
 5. App 端大积分接口要带 `buvid`，缺了部分任务直接 -500。
 6. Biu 币 h5 接口只认 `.biligame.com` 域的 SESSDATA，客户端登录只写 `.bilibili.com`，
    实测恒 -101，因此该任务 `defaultEnabled = false`。
+7. **已领 ≠ 失败**：`vipExpAdd` 的 `69198 用户经验已经领取`、`vipReceive` 的
+   `69818 你已领取过该权益` 都必须按 `already` 处理，否则 `lastCheckinDate` 永远不写，
+   每天每次启动都会重跑一遍（含 10 秒等待）。
+8. `allOk` 只由 `failed`（网络/未知）决定。`skipped`（非大会员）和 `rejected`（业务拒绝）
+   是确定性结果，重跑无意义，不能拦着当天记账。
+9. 日志必须串行写：多个任务并发对同一个 append 句柄 open/write/close 会互相截断，
+   之前出现过 `0 不满足门槛条件` 这种半行乱码。`CheckinLog` 用单条 Future 链排队。
+10. 浏览类任务上报返回 `code 0` 不等于到账：实测会员账号 8 秒内 `state` 变 3（+20 分到账），
+    普通账号第一轮复查仍是 0/4。所以复查做两轮（8s + 8s），并记录每项的实际 `state`。
+11. 服务端真实任务码要有日志：代码靠 `task_code` 匹配，猜错只会「任务不出现」而不报错，
+    `combine` 后会把 `code=state` 全表打出来。
 
 ## 日志
 

@@ -172,14 +172,14 @@ class _CheckinPageState extends State<CheckinPage> {
   Widget _buildRecord(CheckinRecord record) {    final time = record.at;
     final p = (n) => n.toString().padLeft(2, '0');
     final stamp = '${time.month}/${time.day} ${p(time.hour)}:${p(time.minute)}';
-    final ok = record.allOk;
+    final ok = !record.hasFailed;
     return Card(
       child: ExpansionTile(
         leading: Icon(
           ok ? Icons.check_circle : Icons.error_outline,
           color: ok ? Colors.green : Colors.orange,
         ),
-        title: Text('$stamp ${ok ? '全部完成' : '有失败项'}'),
+        title: Text('$stamp ${ok ? '完成' : '有失败项'}'),
         children: record.results.map<Widget>((r) {
           return ListTile(
             title: Text('${r.title} · ${r.status.label}', style: const TextStyle(fontSize: 13)),

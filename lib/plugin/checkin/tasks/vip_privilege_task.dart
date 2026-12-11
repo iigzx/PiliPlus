@@ -53,6 +53,7 @@ class VipPrivilegeTask extends CheckinTask {
     }
     final claimed = <String>[];
     final failed = <String>[];
+    var alreadyGot = 0;
     var skipped = 0;
 
     for (final raw in items) {
@@ -73,6 +74,11 @@ class VipPrivilegeTask extends CheckinTask {
         CheckinLog.i(tag, 'receive type=$type -> ${j['code']} ${j['message'] ?? ''}');
         if (j['code'] == 0) {
           claimed.add('$type');
+        } else if (j['code'] == 69818 ||
+            j['code'] == 69819 ||
+            j['code'] == 235004) {
+          // 69818「你已领取过该权益」/ 69819 同类 / 235004 重复调用：都算已领
+          alreadyGot++;
         } else {
           failed.add('$type(${j['code']})');
         }
@@ -81,13 +87,17 @@ class VipPrivilegeTask extends CheckinTask {
       }
     }
 
-    CheckinLog.i(tag, 'claimed=${claimed.join(",")} failed=${failed.join(",")} skipped=$skipped');
+    CheckinLog.i(
+      tag,
+      'claimed=${claimed.join(",")} already=$alreadyGot '
+          'failed=${failed.join(",")} skipped=$skipped',
+    );
     if (claimed.isNotEmpty) {
       return ok('领取 ${claimed.length} 项：${claimed.join('、')}');
     }
     if (failed.isNotEmpty) {
       return fail('部分失败：${failed.join('、')}');
     }
-    return already('今日无新权益可领（已领/下线 ${skipped} 项）');
+    return already('今日无新权益可领（已领/下线 ${skipped + alreadyGot} 项）');
   }
 }

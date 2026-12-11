@@ -11,12 +11,18 @@ import 'package:path/path.dart' as p;
 ///
 /// 位置：`<appSupportDir>/logs/checkin.log`（Windows 上是
 /// `%APPDATA%\com.example\piliplus\logs\checkin.log`）。
+///
+/// 写入用单条 Future 链串起来：多个任务并发写同一个 append 句柄时，
+/// 各自 open/write/close 会互相截断，日志里出现过半行乱码，必须串行化。
 abstract final class CheckinLog {
   /// 单文件上限，超过就轮转成 `.1`，最多保留两份。
   static const int _maxBytes = 512 * 1024;
 
   static File? _file;
   static String? _path;
+
+  /// 串行写队列。任何一次写失败都不能断链。
+  static Future<void> _chain = Future<void>.value();
 
   static Future<String> get path async {
     if (_path != null) return _path!;
@@ -50,20 +56,26 @@ abstract final class CheckinLog {
     }
   }
 
-  /// 写一行。永不抛异常。
-  static Future<void> _emit(String level, String tag, String message) async {
-    try {
-      final f = await _resolve();
-      _rotateIfNeeded(f);
-      final ts = DateTime.now().toIso8601String().substring(11, 23);
-      await f.writeAsString(
-        '$ts [$level] $tag $message\n',
-        mode: FileMode.append,
-        flush: true,
-      );
-    } catch (_) {
-      // 落盘失败时静默丢弃，避免因为日志把签到流程带崩
-    }
+  static Future<void> _writeLine(
+    String level,
+    String tag,
+    String message,
+  ) async {
+    final f = await _resolve();
+    _rotateIfNeeded(f);
+    final ts = DateTime.now().toIso8601String().substring(11, 23);
+    // 一次 write 落一整行，避免被并发写截成半行。
+    await f.writeAsString(
+      '$ts [$level] $tag $message\n',
+      mode: FileMode.append,
+      flush: true,
+    );
+  }
+
+  static void _emit(String level, String tag, String message) {
+    _chain = _chain
+        .then((_) => _writeLine(level, tag, message))
+        .catchError((Object _) {});
   }
 
   static void i(String tag, String message) => _emit('I', tag, message);
@@ -75,6 +87,7 @@ abstract final class CheckinLog {
   /// 读最近 [maxLines] 行，供页面里直接展示。
   static Future<String> tail({int maxLines = 200}) async {
     try {
+      await _chain; // 先把队列里还没落盘的写完
       final f = await _resolve();
       if (!f.existsSync()) return '（暂无日志）';
       final lines = await f.readAsLines();
@@ -88,6 +101,7 @@ abstract final class CheckinLog {
 
   static Future<void> clear() async {
     try {
+      await _chain;
       final f = await _resolve();
       await f.writeAsString('', flush: true);
     } catch (_) {

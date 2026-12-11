@@ -87,6 +87,12 @@ class BigPointTask extends CheckinTask {
     final before = _point(combine['data']);
     final flat = _flattenTasks(combine['data']);
     CheckinLog.i(tag, 'combine: point=$before tasks=${flat.length}');
+    // 把服务端真实任务码全打出来：代码里靠 task_code 匹配，猜错的名字不会报错，
+    // 只会「任务不出现」，靠这行才能发现漏了哪个。
+    CheckinLog.i(
+      tag,
+      'tasks: ${flat.entries.map((e) => '${e.key}=${e.value['state']}').join(", ")}',
+    );
 
     // ---- 3. state==0 的先领取（不领就算买了也不给分）----
     var claimed = 0;
@@ -156,36 +162,49 @@ class BigPointTask extends CheckinTask {
     }
 
     // ---- 6. 复查：state === 3 才算真完成 ----
-    if (pending.isNotEmpty) {
-      // 浏览类上报是异步落账的，8 秒后再补读一次
-      await Future<void>.delayed(const Duration(seconds: 8));
-    }
+    // 浏览类上报是异步落账的：实测会员账号 8 秒内就变 3，普通账号第一次复查
+    // 仍 0/4。所以最多复查两轮（8s + 8s），别一次没落账就判死。
     var done = 0;
     var after = before;
-    try {
-      final c2 = await CheckinHttp.bpCombine(account);
-      after = _point(c2['data']);
-      final flatAfter = _flattenTasks(c2['data']);
-      for (final t in pending) {
-        if (flatAfter[t.code]?['state'] == 3) done++;
+    var notDone = <String>[];
+    var recheckOk = true;
+    for (var attempt = 1; attempt <= 2 && pending.isNotEmpty; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 8));
+      try {
+        final c2 = await CheckinHttp.bpCombine(account);
+        after = _point(c2['data']);
+        final flatAfter = _flattenTasks(c2['data']);
+        done = 0;
+        for (final t in pending) {
+          if (flatAfter[t.code]?['state'] == 3) done++;
+        }
+        notDone = pending
+            .where((t) => flatAfter[t.code]?['state'] != 3)
+            .map((t) => '${t.label}(${flatAfter[t.code]?['state']})')
+            .toList();
+        CheckinLog.i(
+          tag,
+          'recheck#$attempt: point=$after (+${after - before}), '
+              'done=$done/${pending.length}',
+        );
+        if (pending.isEmpty || notDone.isEmpty) break;
+      } on CheckinHttpError catch (e) {
+        CheckinLog.e(tag, 'recheck#$attempt failed: ${e.message}');
+        recheckOk = false;
+        // 复查本身失败 = 不知道有没有到账，按可重试处理
+        errs.add('复查失败');
+        break;
       }
-      CheckinLog.i(
-        tag,
-        'recheck: point=$after (+${after - before}), done=$done/${pending.length}',
-      );
-      final notDone = pending
-          .where((t) => flatAfter[t.code]?['state'] != 3)
-          .map((t) => t.label)
-          .toList();
-      if (notDone.isNotEmpty) {
-        // 上报了但没落账，属正常业务结果（如确实没看剧集），不算网络失败
-        CheckinLog.w(tag, '未落账: ${notDone.join(",")}');
-      }
-      if (done > 0) notes.add('完成 $done 项浏览任务');
-      if (after > before) notes.add('+${after - before} 积分');
-    } on CheckinHttpError catch (e) {
-      CheckinLog.e(tag, 'recheck failed: ${e.message}');
-      notes.add('复查失败');
+    }
+    if (pending.isNotEmpty && notDone.isNotEmpty) {
+      // 上报返回 0 但状态没到 3：多数是任务确实有前置（如真看剧集），
+      // 属业务结果，不算网络失败，只记日志。
+      CheckinLog.w(tag, '未落账: ${notDone.join(",")}');
+    }
+    if (done > 0) notes.add('完成 $done 项浏览任务');
+    if (after > before) notes.add('+${after - before} 积分');
+    if (!recheckOk) {
+      CheckinLog.w(tag, 'recheck unavailable -> will retry next start');
     }
 
     if (notes.isEmpty) notes.add('无新可领');

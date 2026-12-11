@@ -7,8 +7,12 @@ class CheckinRecord {
 
   const CheckinRecord({required this.at, required this.results});
 
-  /// 所有任务都成功 / 已完成 / 跳过才算这次运行干净。
-  bool get allOk => results.isNotEmpty && results.every((e) => e.isOk);
+  /// 这次运行是否算「干净」，用来决定今天还要不要重跑。
+  ///
+  /// 只有 [CheckinStatus.failed]（网络/未知错误）才需要重试。
+  /// [CheckinStatus.skipped]（非大会员、未登录）和 [CheckinStatus.rejected]（业务拒绝）
+  /// 都是确定性结果，重跑也不会变，不能因此让每天的任务无限重来。
+  bool get allOk => results.isNotEmpty && !hasFailed;
 
   bool get hasFailed => results.any((e) => e.status == CheckinStatus.failed);
 
