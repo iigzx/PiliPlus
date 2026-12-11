@@ -4,6 +4,7 @@ import 'package:PiliPlus/plugin/checkin/checkin_result.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 
 /// 签到调度服务（GetX 单例）。
@@ -101,11 +102,7 @@ class CheckinService extends GetxService {
 
   void _notify(CheckinRecord record) {
     final lines = record.results.map((e) => e.toString()).toList();
-    Get.snackbar(
-      record.allOk ? '自动签到完成' : '自动签到有失败项',
-      lines.join('\n'),
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 6),
-    );
+    final title = record.allOk ? '自动签到完成' : '自动签到有失败项';
+    SmartDialog.showToast('$title\n${lines.join('\n')}');
   }
 }

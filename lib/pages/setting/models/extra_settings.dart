@@ -42,7 +42,7 @@ List<SettingsModel> get extraSettings => [
     title: '自动签到',
     subtitle: 'B 站大会员 / 大积分 / Biu 币',
     leading: const Icon(Icons.check_circle_outline),
-    onTap: () => Get.toNamed('/checkin'),
+    onTap: (context, setState) => Get.toNamed('/checkin'),
   ),
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(

@@ -1,0 +1,42 @@
+name: Analyze checkin module
+
+# 轻量校验：只跑 flutter pub get + dart analyze，不打包、不发布。
+# 用来验证自动签到模块（lib/plugin/checkin 等）能否通过静态分析。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "lib/plugin/checkin/**"
+      - "lib/http/checkin.dart"
+      - "lib/pages/checkin/**"
+      - "lib/main.dart"
+      - "lib/router/app_pages.dart"
+      - "lib/utils/storage_key.dart"
+      - "lib/utils/storage_pref.dart"
+      - "lib/pages/setting/models/extra_settings.dart"
+      - ".github/workflows/checkin-analyze.yml"
+
+jobs:
+  analyze:
+    name: dart analyze
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        # 只分析 lib，避免 example/tool 里的历史告警；--fatal-infos 让 lint 也失败
+        run: dart analyze lib

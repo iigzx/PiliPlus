@@ -41,7 +41,7 @@ class CheckinResult {
   /// 执行该任务的账号 mid（用于多账号历史展示）。
   final int accountMid;
 
-  const CheckinResult({
+  CheckinResult({
     required this.taskId,
     required this.title,
     required this.status,

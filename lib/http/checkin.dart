@@ -213,7 +213,6 @@ abstract final class CheckinHttp {
     };
     return Request().request(
       '$_biuApi/$path?$_biuQ',
-      method: method,
       data: body,
       options: Options(
         extra: {'account': account},

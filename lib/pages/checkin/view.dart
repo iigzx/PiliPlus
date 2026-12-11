@@ -6,7 +6,6 @@ import 'package:PiliPlus/plugin/checkin/checkin_registry.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_service.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
