@@ -6,21 +6,24 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 
 /// B 站游戏中心 Biu 币：每日签到 + 领取已完成任务的奖励。
 ///
-/// 判定顺序（来自 userscripts 实测）：
-///  - can_sign_in === 1 才签；0 表示今日已签；
-///  - 任务 status === 0 是未完成，硬领会返回 -11203，跳过；
-///  - 签到返回 -101 表示登录态失效。
+/// 鉴权链路（逆向 `tv.danmaku.bili` 9.23.0 确认，见
+/// `Bilibili-RE/DELIVERY-BiuCoin-v1-static.md`）：
+///  - 没有换票接口。官方在登录成功那一刻由 `WebkitCookieHelper` 把同一批
+///    cookie **值**复制写进 passport 下发的每个 domain（含 `.biligame.com`）。
+///  - 服务端从不下发 `.biligame.com` 的 cookie，所以「先 GET 落地页」永远拿不到。
+///  - 因此本任务开跑前必须先把 cookie 镜像过去（[CheckinHttp.biuMirrorCookies]）。
+///  - `csrf_token` 就是 `bili_jct` 原文，无派生。
+///
+/// 业务判定：
+///  - `can_sign_in == 1` 才签，0 表示今日已签；
+///  - 任务 `status == 0` 是未完成，硬领会返回 `-11203`，跳过；
+///  - `-101` 表示登录态不可用（cookie 过期或镜像失败）。
 class BiuCoinTask extends CheckinTask {
   @override
   String get id => 'biuCoin';
 
   @override
   String get title => '游戏中心 Biu 币';
-
-  /// 默认关闭：h5 接口只认 `.biligame.com` 域的 SESSDATA，客户端登录拿不到这份 cookie，
-  /// 实测恒返回 -101。留着开关是为了以后 SSO 打通时能一键启用。
-  @override
-  bool get defaultEnabled => false;
 
   static int _rewardSum(dynamic rewards) {
     if (rewards is! List) return 0;
@@ -34,6 +37,29 @@ class BiuCoinTask extends CheckinTask {
   @override
   Future<CheckinResult> run(Account account) async {
     final tag = 'BiuCoin/${account.mid}';
+
+    // ---- 0. 把 .bilibili.com 的 cookie 镜像到 .biligame.com ----
+    final mirrored = await CheckinHttp.biuMirrorCookies(account);
+    CheckinLog.i(tag, 'mirror cookies -> $mirrored');
+    if (!mirrored) {
+      CheckinLog.w(tag, 'mirror failed: jar 里没有 SESSDATA');
+      return skip('本机未保存 SESSDATA，无法构造 biligame 登录态');
+    }
+
+    // ---- 1. 登录态探针：比业务接口的 -101 更早定位问题 ----
+    try {
+      final me = await CheckinHttp.biuMyInfo(account);
+      final mid = (me['data'] as Map?)?['mid'];
+      CheckinLog.i(tag, 'myinfo -> code=${me['code']} mid=$mid');
+      if (me['code'] != 0) {
+        return skip('biligame 不认这个登录态（code=${me['code']}）');
+      }
+    } on CheckinHttpError catch (e) {
+      CheckinLog.e(tag, 'myinfo failed: ${e.message}');
+      return fail('登录态探针失败：${e.message}');
+    }
+
+    // ---- 2. 签到状态 ----
     Map<String, dynamic> info;
     try {
       info = await CheckinHttp.biuSignInfo(account);
@@ -43,24 +69,13 @@ class BiuCoinTask extends CheckinTask {
     }
     CheckinLog.i(tag, 'biuSignInfo -> code=${info['code']}');
     if (info['code'] == -101) {
-      // 先试一次 SSO 预热：访问 app.biligame.com 让 jar 收下 .biligame.com 的 cookie
-      final warmed = await CheckinHttp.biuWarmup(account);
-      CheckinLog.i(tag, 'warmup: biligame SESSDATA=$warmed');
-      if (warmed) {
-        try {
-          info = await CheckinHttp.biuSignInfo(account);
-          CheckinLog.i(tag, 'biuSignInfo retry -> code=${info['code']}');
-        } on CheckinHttpError catch (e) {
-          CheckinLog.w(tag, 'biuSignInfo retry failed: ${e.message}');
-        }
-      }
-    }
-    if (info['code'] == -101) {
-      CheckinLog.w(tag, 'biu -101: 客户端没有 .biligame.com 登录态');
-      return skip('Biu 币需 biligame 域登录态，客户端拿不到（默认关闭）');
+      return skip('biligame 登录态失效，请重新登录 B 站账号');
     }
     if (info['code'] != 0) {
-      CheckinLog.w(tag, 'biuSignInfo code=${info['code']} ${info['message'] ?? ''}');
+      CheckinLog.w(
+        tag,
+        'biuSignInfo code=${info['code']} ${info['message'] ?? ''}',
+      );
       return fail('签到信息返回 ${info['code']}');
     }
 
@@ -69,7 +84,7 @@ class BiuCoinTask extends CheckinTask {
     var gained = 0;
     var failed = false;
 
-    // ---- 签到 ----
+    // ---- 3. 签到 ----
     if (data?['can_sign_in'] == 1) {
       try {
         final j = await CheckinHttp.biuSign(account);
@@ -96,11 +111,13 @@ class BiuCoinTask extends CheckinTask {
       notes.add('今日已签（累计 $days 天）');
     }
 
-    // ---- 任务奖励 ----
+    // ---- 4. 任务奖励 ----
     try {
       final tl = await CheckinHttp.biuTaskList(account);
-      final groups = ((tl['data'] as Map?)?['task_group_list'] as List?) ?? const [];
+      final groups =
+          ((tl['data'] as Map?)?['task_group_list'] as List?) ?? const [];
       var claimed = 0;
+      var rewardDenied = 0;
       for (final g in groups) {
         if (g is! Map) continue;
         final tasks = g['task_list'] as List? ?? const [];
@@ -111,12 +128,19 @@ class BiuCoinTask extends CheckinTask {
           if (id == null) continue;
           try {
             final j = await CheckinHttp.biuTaskReward(account, '$id');
-            CheckinLog.i(tag, 'biuTaskReward($id) -> ${j['code']} ${j['message'] ?? ''}');
+            CheckinLog.i(
+              tag,
+              'biuTaskReward($id) -> ${j['code']} ${j['message'] ?? ''}',
+            );
             if (j['code'] == 0) {
               gained += _rewardSum(t['reward_rule_list']);
               claimed++;
             } else if (j['code'] == -11203) {
-              // 已领取，正常
+              // 已领取 / 不符合条件，正常
+            } else if (j['code'] == -352 || j['code'] == -412) {
+              // 极验风控：官方这个接口带 challenge/validate/seccode，
+              // 客户端没有验证码能力，按业务拒绝记录，不算网络失败
+              rewardDenied++;
             } else {
               failed = true;
             }
@@ -126,12 +150,13 @@ class BiuCoinTask extends CheckinTask {
         }
       }
       if (claimed > 0) notes.add('领奖 $claimed 项');
+      if (rewardDenied > 0) notes.add('风控拦截 $rewardDenied 项');
     } on CheckinHttpError catch (e) {
       notes.add('任务列表失败：${e.message}');
       failed = true;
     }
 
-    // ---- 余额 ----
+    // ---- 5. 余额 ----
     try {
       final b = await CheckinHttp.biuBalance(account);
       final balance = (b['data'] as Map?)?['balance'];
@@ -140,8 +165,8 @@ class BiuCoinTask extends CheckinTask {
       // 余额非关键，忽略
     }
 
-    CheckinLog.i(tag, 'done: ${notes.join("，")} failed=$failed');
     if (gained > 0) notes.add('本次 +$gained');
+    CheckinLog.i(tag, 'done: ${notes.join("，")} failed=$failed');
     if (failed) return fail(notes.join('，'));
     if (notes.any((n) => n.contains('签到 +'))) return ok(notes.join('，'));
     return already(notes.join('，'));

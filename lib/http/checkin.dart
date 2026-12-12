@@ -4,6 +4,7 @@ import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 
 /// 签到相关接口。
@@ -236,78 +237,139 @@ abstract final class CheckinHttp {
       );
 
   // ---- 游戏中心 Biu 币 ----
+  //
+  // 逆向结论（Bilibili-RE/DELIVERY-BiuCoin-v1-static.md，tv.danmaku.bili 9.23.0）：
+  //  - 没有「换票」接口。官方在登录成功那一刻由 WebkitCookieHelper 把同一批
+  //    cookie **值**复制写进 passport 下发的每个 domain（含 .biligame.com），
+  //    之后打开游戏中心只是 loadUrl，不带任何票据。
+  //  - 服务端从不通过 HTTP 下发 .biligame.com 的 cookie（8 个入口 Set-Cookie 全空，
+  //    login_redirect.html 只 postMessage），所以「先 GET 落地页」永远拿不到。
+  //  - csrf_token 就是 bili_jct 原文，无派生（H5: s.csrf_token=getCookie("bili_jct")；
+  //    App: KNetJsbService#getCsrf 直接取 cookie_info.cookies["bili_jct"]）。
+  //  - access_key 不参与鉴权（H5 bundle 里 0 次引用，App 只把它塞进 query 埋点）。
+  //
+  // 因此客户端要做的事只有一件：把 .bilibili.com 的 cookie 复制一份到 .biligame.com。
 
-  static const String _biuApi =
-      'https://line1-h5-mobile-api.biligame.com/api/h5/game/center/user';
-  static const String _biuQ = 'sdk_type=1&type=1';
+  /// 官方用的是 line3；line1/line2 是镜像，但跟着官方走更稳。
+  static const String _biuBase = 'https://line3-h5-mobile-api.biligame.com';
+  static const String _biuUser = '$_biuBase/api/h5/game/center/user';
+  static const String _biuReferer = 'https://www.biligame.com';
 
-  /// Biu 币请求需要 biligame 域的 csrf_token（即 bili_jct）。
-  /// 客户端没有 .biligame.com 的 cookie，直接复用该账号的 bili_jct。
-  static Future<Map<String, dynamic>> _biu(
-    Account account,
-    String path, {
-    String method = 'GET',
-    Map<String, String>? data,
-  }) => _call(() {
-    final body = data == null ? null : <String, dynamic>{
-      ...data,
-      'csrf_token': account.csrf,
-    };
-    return Request().request(
-      '$_biuApi/$path?$_biuQ',
-      data: body,
-      options: Options(
-        extra: {'account': account},
-        method: method,
-        contentType: Headers.formUrlEncodedContentType,
-        headers: {'referer': 'https://app.biligame.com/'},
-      ),
-    );
-  });
+  /// 需要镜像到 .biligame.com 的 cookie。
+  /// SESSDATA 是服务端唯一登录凭据；bili_jct 是 csrf_token 来源；
+  /// DedeUserID 供 H5 展示；buvid3/b_nut 用于风控关联。
+  static const List<String> _biuCookieNames = [
+    'SESSDATA',
+    'bili_jct',
+    'DedeUserID',
+    'buvid3',
+    'buvid4',
+    'b_nut',
+  ];
 
-  static Future<Map<String, dynamic>> biuSignInfo(Account account) =>
-      _biu(account, 'sign_in/info');
-
-  static Future<Map<String, dynamic>> biuSign(Account account) =>
-      _biu(account, 'sign_in/sign_in', method: 'POST');
-
-  static Future<Map<String, dynamic>> biuTaskList(Account account) =>
-      _biu(account, 'task/list');
-
-  static Future<Map<String, dynamic>> biuTaskReward(Account account, String taskId) =>
-      _biu(account, 'task/get/reward', method: 'POST', data: {'task_id': taskId});
-
-  static Future<Map<String, dynamic>> biuBalance(Account account) =>
-      _biu(account, 'currency/balance');
-
-  /// 尝试让 biligame 域拿到登录态。
+  /// 把该账号 `.bilibili.com` 域下的 cookie 复制到 `.biligame.com`。
   ///
-  /// B 站登录后 SSO 会在 `.biligame.com` 也写一份 SESSDATA / bili_jct，
-  /// 但客户端登录只写 `.bilibili.com`，所以 h5 接口一律 -101。
-  /// 这里用该账号的 cookie jar 访问一次 `app.biligame.com`，若服务端下发
-  /// Set-Cookie，jar 会按域存下来，后续请求就能带上。
+  /// 等价于官方的 `WebkitCookieHelper.m168704h`：只复制**值**，不做任何变换。
+  /// 直接写 `domainCookies`（与项目里 `setBuvid3` 同一套做法），避免依赖
+  /// `saveFromResponse` 对 domain 前导点的归一化行为。
   ///
-  /// 返回：jar 里是否已出现 biligame 域的 SESSDATA。
-  static Future<bool> biuWarmup(Account account) async {
-    try {
-      await Request().get(
-        'https://app.biligame.com/',
-        options: Options(extra: {'account': account}),
+  /// 注意：`LoginAccount.toJson` 只导出 `bilibili.com` 域，所以镜像结果不落盘，
+  /// 每次运行都要重新镜像一次——成本是几次内存操作，可忽略。
+  ///
+  /// 返回：镜像后能否按真实请求 URI 读到 SESSDATA。
+  static Future<bool> biuMirrorCookies(Account account) async {
+    final jar = account.cookieJar;
+    final src = jar.domainCookies['bilibili.com']?['/'];
+    if (src == null || src.isEmpty) return false;
+
+    // 写法与 account.dart 的 setBuvid3 保持一致：三层嵌套 Map，用项目已有惯用法
+    // 让字面量跟着目标类型推断，避免 `??= {'/': {}}` 被推断成 Map<dynamic, dynamic>。
+    final path = (jar.domainCookies['biligame.com'] ??= {
+      '/': {},
+    })['/']!;
+
+    var copied = 0;
+    for (final name in _biuCookieNames) {
+      final value = src[name]?.cookie.value;
+      if (value == null || value.isEmpty) continue;
+      path[name] = SerializableCookie(
+        Cookie(name, value)
+          ..domain = '.biligame.com'
+          ..path = '/'
+          ..httpOnly = name == 'SESSDATA',
       );
-    } catch (_) {
-      // 落地页打不开也不影响后面的判定
+      copied++;
     }
+    if (copied == 0) return false;
+
     try {
-      final cookies = await account.cookieJar.loadForRequest(
-        Uri.parse('https://line1-h5-mobile-api.biligame.com/api/h5/game/center'),
+      final check = await jar.loadForRequest(
+        Uri.parse('$_biuUser/sign_in/info'),
       );
-      return cookies.any(
-        (c) => c.name == 'SESSDATA' && c.value.isNotEmpty,
-      );
+      return check.any((c) => c.name == 'SESSDATA' && c.value.isNotEmpty);
     } catch (_) {
       return false;
     }
   }
+
+  /// 登录态探针：`code 0` 才说明 biligame 域认得这个账号。
+  static Future<Map<String, dynamic>> biuMyInfo(Account account) => _call(
+    () => Request().get(
+      '$_biuBase/game/center/h5/user/myinfo',
+      options: Options(
+        extra: {'account': account},
+        headers: {'referer': _biuReferer},
+      ),
+    ),
+  );
+
+  /// 所有业务接口都是 POST，`csrf_token` 放 body。
+  static Future<Map<String, dynamic>> _biuPost(
+    Account account,
+    String path, {
+    Map<String, String> query = const {},
+    Map<String, String> body = const {},
+  }) => _call(() {
+    final q = <String, String>{...query, 'buvid': Pref.buvid};
+    final uri = Uri.parse('$_biuUser/$path').replace(queryParameters: q);
+    return Request().post(
+      uri.toString(),
+      data: <String, dynamic>{'csrf_token': account.csrf, ...body},
+      options: Options(
+        extra: {'account': account},
+        contentType: Headers.formUrlEncodedContentType,
+        headers: {'referer': _biuReferer},
+      ),
+    );
+  });
+
+  /// 签到状态。官方是 POST（`BiligameBaseApiService#signInInfo`）。
+  static Future<Map<String, dynamic>> biuSignInfo(Account account) =>
+      _biuPost(account, 'sign_in/info', query: {'type': '1', 'sdk_type': '1'});
+
+  /// 执行签到。
+  static Future<Map<String, dynamic>> biuSign(Account account) =>
+      _biuPost(account, 'sign_in/sign_in', query: {'type': '1', 'sdk_type': '1'});
+
+  static Future<Map<String, dynamic>> biuTaskList(Account account) =>
+      _biuPost(account, 'task/list', query: {'sdk_type': '1'});
+
+  /// 领任务奖励。
+  ///
+  /// 官方的 `getTaskRewardWithRiskControl` 会带极验参数（challenge/validate/
+  /// seccode/token/gs/captcha_code），触发风控时缺这些会失败——按业务拒绝处理。
+  static Future<Map<String, dynamic>> biuTaskReward(
+    Account account,
+    String taskId,
+  ) => _biuPost(
+    account,
+    'task/get/reward',
+    query: {'sdk_type': '1', 'task_id': taskId},
+    body: {'task_id': taskId},
+  );
+
+  static Future<Map<String, dynamic>> biuBalance(Account account) =>
+      _biuPost(account, 'currency/balance', query: {'sdk_type': '1'});
 }
 
 /// 网络层异常。任务层据此返回 CheckinStatus.failed。

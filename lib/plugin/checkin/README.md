@@ -96,8 +96,12 @@ lib/pages/checkin/view.dart 设置 / 状态页
 4. 大积分的 `dress-view` 走 `score/task/complete/v2`；旧 `complete` 只给 `bonus`/`privilege`，
    用错会回 -500「服务器异常」。
 5. App 端大积分接口要带 `buvid`，缺了部分任务直接 -500。
-6. Biu 币 h5 接口只认 `.biligame.com` 域的 SESSDATA，客户端登录只写 `.bilibili.com`，
-   实测恒 -101，因此该任务 `defaultEnabled = false`。
+6. Biu 币的 `.biligame.com` 登录态**不是服务端下发的**。逆向 `tv.danmaku.bili` 9.23.0
+   确认（`Bilibili-RE/DELIVERY-BiuCoin-v1-static.md`）：官方在登录成功那一刻由
+   `WebkitCookieHelper` 把同一批 cookie **值**复制写进 passport 下发的每个 domain
+   （含 `.biligame.com`）；`app.biligame.com` / `www.biligame.com` / API 全部不下发
+   Set-Cookie，`login_redirect.html` 只发一个 `postMessage`。所以「先 GET 落地页拿 cookie」
+   永远不可能成功——必须客户端自己镜像（`CheckinHttp.biuMirrorCookies`）。
 7. **已领 ≠ 失败**：`vipExpAdd` 的 `69198 用户经验已经领取`、`vipReceive` 的
    `69818 你已领取过该权益` 都必须按 `already` 处理，否则 `lastCheckinDate` 永远不写，
    每天每次启动都会重跑一遍（含 10 秒等待）。
@@ -134,6 +138,9 @@ lib/pages/checkin/view.dart 设置 / 状态页
 - 首次 CI 编译暴露的 15 个类型/API 错误已全部修复（`const` 构造器里用 `DateTime.now()`、
   `Get.snackbar` 不存在、`material.dart` 与 `material_ui` 符号冲突、`NormalModel.onTap` 签名、
   `Request.request` 无 `method` 参数等）。
-- **仍需真实账号实跑确认**：Biu 币的 `csrf_token` 能否复用该账号主域的 `bili_jct`
-  （浏览器里那份额外 cookie 属于 `.biligame.com` 域，客户端拿不到）。若失败，`BiuCoinTask` 会返回
-  `rejected` 并在页面上显示后端原话，不影响其余三个任务。
+- **Biu 币已按逆向结论重写**：先 `biuMirrorCookies` 把 `.bilibili.com` 的
+  `SESSDATA` / `bili_jct` / `DedeUserID` / `buvid3` / `buvid4` / `b_nut` 复制到
+  `.biligame.com` 域，再用 `user/myinfo` 探针确认登录态，之后才是签到与任务。
+  接口全改 POST（官方 `@POST`），域名改用官方的 `line3`，referer 用 `www.biligame.com`。
+- **仍需真实账号实跑确认**：镜像后的 cookie 能否被 biligame 侧接受（代码上两域值相同，
+  但未逐字节验证）；任务领奖若触发极验风控会返回 `-352/-412`，此时按业务拒绝记录。
