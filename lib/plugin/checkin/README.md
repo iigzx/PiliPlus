@@ -60,6 +60,29 @@ lib/pages/checkin/view.dart 设置 / 状态页
 - 自动：App 启动时 `CheckinService.maybeRunOnStartup()`（需 `Pref.enableCheckin`、有登录账号、今天未跑）。
 - 手动：设置 → 其它设置 → 自动签到 → 立即签到（全部账号）。
 
+## 大积分真实任务码（2026-12-12 实测，服务端 `combine` 返回）
+
+`/x/vip_point/task/combine` 的 `task_info.modules[].common_task_item[]` 共 11 项。
+`state`：0=未领取，1=已领取待完成，3=已完成。
+
+| task_code | UI 名称 | 奖励 | 能否客户端自动化 |
+|---|---|---|---|
+| `bonus` | 大会员福利大积分 | +100/+200 | 能（旧 `complete`） |
+| `privilege` | 浏览大会员权益页面 | +50 | 能（旧 `complete`） |
+| `dress-view` | 浏览装扮商城主页 10 秒 | +10 | 能（`complete/v2`） |
+| `animatetab` | 浏览追番频道 10 秒 | +10 | 能（`deliver`，需先停 10 秒） |
+| `filmtab` | 浏览影视视频频道 10 秒 | +10 | 能（`deliver`） |
+| `vipmallview` | 浏览会员购页面 10 秒 | +10 | 能（show 域事件接口） |
+| `ogvwatchnew` | 观看剧集内容 | +40 | **不能**，`receive` 直接回 `6007000 不满足门槛条件` |
+| `tvodbuy` | 购买单点付费影片 | +70 | 不能，同上 |
+| `vipmallbuy` | 购买指定会员购商品 | — | 不能，同上 |
+| `dressbuyamount` | 购买指定装扮商品 | — | 不能，同上 |
+| `offlinetask` | 购买联动线下门店商品 | — | 不能，同上 |
+
+实测（大会员账号）：签到 +5，四个浏览任务 `done=4/4`，**+40 积分真实到账**。
+普通账号四个浏览任务上报都返回 `code 0`，但两轮复查始终 `done=0/4`、`+0` ——
+这类积分只发给大会员，属预期行为，不是故障。
+
 ## 踩过的坑（改这块前必读）
 
 1. **Hive 读出来的是 `_Map<dynamic, dynamic>`**。`fromJson` 的参数必须是 `Map`
