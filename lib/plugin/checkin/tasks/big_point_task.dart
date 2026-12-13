@@ -39,6 +39,13 @@ class BigPointTask extends CheckinTask {
     final notes = <String>[];
     final errs = <String>[];
 
+    // 浏览类 4 项（装扮商城/追番/影视/会员购）实测只给大会员发分：
+    // 普通账号上报全部 code=0，但两轮复查始终 0/4、积分不动。
+    // 提前判一次会员态，非会员直接跳过这 4 项，省 28 秒（10s + 8s + 8s）
+    // 和 4 个注定无效的请求。签到本身仍然照做（签到给所有人）。
+    final vip = await isVip(account);
+    CheckinLog.i(tag, 'vip=$vip');
+
     // ---- 1. 签到 ----
     try {
       final info = await CheckinHttp.bpSignInfo(account);
@@ -132,6 +139,13 @@ class BigPointTask extends CheckinTask {
     final pending = _viewTasks
         .where((t) => flat[t.code] != null && flat[t.code]!['state'] != 3)
         .toList();
+    if (!vip && pending.isNotEmpty) {
+      CheckinLog.i(
+        tag,
+        'skip ${pending.length} view tasks: 非大会员不发分',
+      );
+      pending.clear();
+    }
     // 频道页要求「连续浏览 10 秒」，一次等够即可，不要每个任务各等 10 秒
     if (pending.any((t) => t.kind == 'view')) {
       CheckinLog.i(tag, '等待 10 秒再上报频道页任务');
