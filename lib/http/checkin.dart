@@ -390,8 +390,13 @@ abstract final class CheckinHttp {
   ) => _biuPost(account, 'task/get/reward', query: {'task_id': taskId});
 
   /// 余额：`data.balance` 是 long，`type=1` 必填。
-  static Future<Map<String, dynamic>> biuBalance(Account account) =>
-      _biuPost(account, 'currency/balance', query: {'type': '1'});
+  /// 实测不带 `csrf_token` 会回 `-400`（type 已带），带上即通过。
+  static Future<Map<String, dynamic>> biuBalance(Account account) => _biuPost(
+    account,
+    'currency/balance',
+    query: {'type': '1'},
+    csrfInBody: true,
+  );
 }
 
 /// 网络层异常。任务层据此返回 CheckinStatus.failed。

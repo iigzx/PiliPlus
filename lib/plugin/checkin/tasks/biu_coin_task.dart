@@ -127,12 +127,20 @@ class BiuCoinTask extends CheckinTask {
     // ---- 4. 任务奖励 ----
     try {
       final tl = await CheckinHttp.biuTaskList(account);
+      final tlData = tl['data'];
       final groups =
-          ((tl['data'] as Map?)?['task_group_list'] as List?) ?? const [];
+          ((tlData as Map?)?['task_group_list'] as List?) ?? const [];
+      final itemCount = groups.fold<int>(
+        0,
+        (n, g) => n +
+            ((g is Map && g['task_list'] is List)
+                ? (g['task_list'] as List).length
+                : 0),
+      );
       CheckinLog.i(
         tag,
-        'taskList -> code=${tl['code']} groups=${groups.length} '
-            'items=${groups.fold<int>(0, (n, g) => n + ((g is Map && g['task_list'] is List) ? (g['task_list'] as List).length : 0))}',
+        'taskList -> code=${tl['code']} data=${tlData == null ? 'null' : tlData.runtimeType} '
+            'groups=${groups.length} items=$itemCount',
       );
       var claimed = 0;
       var rewardDenied = 0;
