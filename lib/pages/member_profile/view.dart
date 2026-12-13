@@ -16,10 +16,8 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
-import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
-import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -28,7 +26,6 @@ import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mime/mime.dart';
@@ -463,92 +460,74 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
+  /// 换头像：选完图直接上传原图，不裁剪、不重编码。
+  ///
+  /// 和「在 image_cropper 里插近路」那种改法的区别：我们有源码，直接不调用它，
+  /// 而不是让裁剪插件假装裁完了再返回原路径。后者要 createTempFile + delete +
+  /// renameTo + success(path) 一整套，还会把用户的原文件移走。
+  ///
+  /// 三个关键点：
+  /// 1. `imageQuality: 100` 且不传 maxWidth/maxHeight —— image_picker 的
+  ///    `ImageResizer` 只在 `quality < 100 || 有尺寸约束` 时才解码重编码，
+  ///    这样拿到的就是原始字节，PNG 的 alpha、GIF 的帧都保留。
+  /// 2. **立刻读成字节**，不把路径留给后面用。image_picker 会清理自己那批
+  ///    临时文件（下次选图、进程回收时），晚一步就 `PathNotFoundException`。
+  ///    读进内存后整条链路与临时文件无关，也就不用 renameTo 去搬它。
+  /// 3. 上传时带上原始文件名和真实 MIME —— 服务端按 filename/content-type
+  ///    判格式，叫 `avatar.jpg` 的 PNG 会被当成 JPEG 处理。
   Future<void> _pickImg() async {
     try {
-      final pickedFile = await _imagePicker.pickImage(
+      final picked = await _imagePicker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 100,
         requestFullMetadata: false,
       );
-      if (pickedFile != null && mounted) {
-        String? imagePath = pickedFile.path;
-        String? mimeType = (pickedFile.mimeType ?? lookupMimeType(imagePath))
-            ?.split('/')
-            .elementAtOrNull(1);
-        if (mimeType == 'gif') {
-          SmartDialog.showToast('不能选GIF');
-          return;
-        }
-        if (PlatformUtils.isMobile) {
-          final croppedFile = await ImageCropper.platform.cropImage(
-            sourcePath: imagePath,
-            uiSettings: [
-              AndroidUiSettings(
-                toolbarTitle: '裁剪',
-                toolbarColor: theme.colorScheme.secondaryContainer,
-                toolbarWidgetColor: theme.colorScheme.onSecondaryContainer,
-                statusBarLight: theme.isLight,
-                aspectRatioPresets: const [CropAspectRatioPresetCustom()],
-                lockAspectRatio: true,
-                hideBottomControls: true,
-                cropStyle: CropStyle.circle,
-                initAspectRatio: const CropAspectRatioPresetCustom(),
-              ),
-              IOSUiSettings(
-                title: '裁剪',
-                aspectRatioPresets: const [CropAspectRatioPresetCustom()],
-                cropStyle: CropStyle.circle,
-                aspectRatioLockEnabled: true,
-                resetAspectRatioEnabled: false,
-                aspectRatioPickerButtonHidden: true,
-              ),
-            ],
-          );
-          File(imagePath).tryDel();
-          imagePath = croppedFile?.path;
-        }
-        if (imagePath != null) {
-          Request()
-              .post(
-                '/x/member/web/face/update',
-                queryParameters: {
-                  'csrf': Accounts.main.csrf,
-                },
-                data: FormData.fromMap({
-                  'dopost': 'save',
-                  'DisplayRank': 10000,
-                  'face': await MultipartFile.fromFile(imagePath),
-                }),
-              )
-              .then((res) {
-                if (res.data['code'] == 0) {
-                  SmartDialog.showToast('修改成功');
-                  Timer(const Duration(milliseconds: 500), () {
-                    if (mounted) {
-                      _getInfo();
-                    }
-                  });
-                } else {
-                  SmartDialog.showToast(res.data['message']);
-                }
-                if (PlatformUtils.isMobile && imagePath != null) {
-                  File(imagePath).tryDel();
-                }
-              });
-        }
+      if (picked == null || !mounted) return;
+
+      final bytes = await File(picked.path).readAsBytes();
+      if (bytes.isEmpty) {
+        SmartDialog.showToast('读取图片失败');
+        return;
+      }
+
+      final mime =
+          picked.mimeType ??
+          lookupMimeType(picked.path, headerBytes: bytes) ??
+          'image/jpeg';
+      // 头像必须是静态图，动图先挡掉，免得服务端拒绝后用户不知道原因
+      if (mime.contains('gif')) {
+        SmartDialog.showToast('头像不支持动图，请换一张');
+        return;
+      }
+
+      final name = picked.name.isNotEmpty
+          ? picked.name
+          : 'avatar.${mime.split('/').last}';
+
+      final res = await Request().post(
+        '/x/member/web/face/update',
+        queryParameters: {'csrf': Accounts.main.csrf},
+        data: FormData.fromMap({
+          'dopost': 'save',
+          'DisplayRank': 10000,
+          'face': MultipartFile.fromBytes(
+            bytes,
+            filename: name,
+            contentType: DioMediaType.parse(mime),
+          ),
+        }),
+      );
+      if (!mounted) return;
+      if (res.data['code'] == 0) {
+        SmartDialog.showToast('修改成功');
+        Timer(const Duration(milliseconds: 500), () {
+          if (mounted) _getInfo();
+        });
+      } else {
+        SmartDialog.showToast(res.data['message'] ?? '修改失败');
       }
     } catch (e) {
       SmartDialog.showToast(e.toString());
     }
   }
-}
-
-class CropAspectRatioPresetCustom implements CropAspectRatioPresetData {
-  const CropAspectRatioPresetCustom();
-
-  @override
-  (int, int) get data => const (1, 1);
-
-  @override
-  String get name => '1x1 (customized)';
 }
