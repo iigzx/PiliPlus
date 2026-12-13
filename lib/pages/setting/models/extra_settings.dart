@@ -44,6 +44,29 @@ List<SettingsModel> get extraSettings => [
     leading: const Icon(Icons.check_circle_outline),
     onTap: (context, setState) => Get.toNamed('/checkin'),
   ),
+  // 选图后是否裁剪。按场景分开，默认都裁剪（与上游一致）。
+  // 打开后该场景选完图直接上传原图：不重编码、不丢 PNG 透明通道。
+  SwitchModel(
+    title: '换头像跳过裁剪',
+    subtitle: '选完图直接上传原图，不弹裁剪页',
+    leading: const Icon(Icons.account_circle_outlined),
+    setKey: SettingBoxKey.skipCropAvatar,
+    defaultVal: false,
+  ),
+  SwitchModel(
+    title: '发动态跳过裁剪',
+    subtitle: '隐藏图片右上角的裁剪按钮，原图直传',
+    leading: const Icon(Icons.photo_library_outlined),
+    setKey: SettingBoxKey.skipCropDyn,
+    defaultVal: false,
+  ),
+  SwitchModel(
+    title: '收藏夹封面跳过裁剪',
+    subtitle: '选完图直接上传，不弹裁剪页',
+    leading: const Icon(Icons.collections_bookmark_outlined),
+    setKey: SettingBoxKey.skipCropFavCover,
+    defaultVal: false,
+  ),
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(
       title: '退出时最小化',

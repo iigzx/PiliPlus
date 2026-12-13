@@ -309,4 +309,38 @@ abstract final class ImageUtils {
       }
     }
   }
+
+  /// 选图后要不要裁剪。三个场景各自一个开关，默认都走裁剪（上游行为）。
+  static bool needCrop(CropScene scene) => switch (scene) {
+    CropScene.avatar => !Pref.skipCropAvatar,
+    CropScene.dynamic => !Pref.skipCropDyn,
+    CropScene.favCover => !Pref.skipCropFavCover,
+  };
+
+  /// 跳过裁剪时的落盘路径：把 image_picker 的临时文件搬到自己名下。
+  ///
+  /// 为什么必须搬：`image_picker` 在 `pickImage` 返回后会清理自己那批临时文件，
+  /// 直接把原路径交给后续上传会拿到 `PathNotFoundException`。
+  ///
+  /// 为什么保留原扩展名：下游按后缀判格式（相册扫描、图片控件、服务端
+  /// Content-Type 推断），把 PNG 存成 `.jpg` 会让它们误判。
+  static Future<String?> keepOriginal(String srcPath) async {
+    try {
+      final src = File(srcPath);
+      if (!await src.exists()) return null;
+      final dot = srcPath.lastIndexOf('.');
+      final ext = dot >= 0 ? srcPath.substring(dot) : '.jpg';
+      final dst = File(
+        '${tmpDirPath}skip_crop_${DateTime.now().microsecondsSinceEpoch}$ext',
+      );
+      await src.moveOrCopy(dst.path);
+      return await dst.exists() ? dst.path : null;
+    } catch (e) {
+      SmartDialog.showToast('读取图片失败：$e');
+      return null;
+    }
+  }
 }
+
+/// 需要「选图后是否裁剪」这个判断的三个场景。
+enum CropScene { avatar, dynamic, favCover }

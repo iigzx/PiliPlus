@@ -160,7 +160,10 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
             ),
           ),
         ),
-        if (kDebugMode || PlatformUtils.isMobile)
+        // 关掉「动态图片跳过裁剪」才显示裁剪按钮；关掉时这个按钮没有任何作用，
+        // 留着只会让用户点了没反应，所以直接不渲染。
+        if ((kDebugMode || PlatformUtils.isMobile) &&
+            ImageUtils.needCrop(CropScene.dynamic))
           Positioned(
             top: 34,
             right: 5,

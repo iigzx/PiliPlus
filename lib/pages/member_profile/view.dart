@@ -16,8 +16,11 @@ import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -26,6 +29,7 @@ import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mime/mime.dart';
@@ -460,21 +464,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  /// 换头像：选完图直接上传原图，不裁剪、不重编码。
+  /// 换头像：按设置决定是否裁剪；不裁剪时直接上传原图。
   ///
-  /// 和「在 image_cropper 里插近路」那种改法的区别：我们有源码，直接不调用它，
-  /// 而不是让裁剪插件假装裁完了再返回原路径。后者要 createTempFile + delete +
-  /// renameTo + success(path) 一整套，还会把用户的原文件移走。
-  ///
-  /// 三个关键点：
-  /// 1. `imageQuality: 100` 且不传 maxWidth/maxHeight —— image_picker 的
-  ///    `ImageResizer` 只在 `quality < 100 || 有尺寸约束` 时才解码重编码，
-  ///    这样拿到的就是原始字节，PNG 的 alpha、GIF 的帧都保留。
-  /// 2. **立刻读成字节**，不把路径留给后面用。image_picker 会清理自己那批
-  ///    临时文件（下次选图、进程回收时），晚一步就 `PathNotFoundException`。
-  ///    读进内存后整条链路与临时文件无关，也就不用 renameTo 去搬它。
-  /// 3. 上传时带上原始文件名和真实 MIME —— 服务端按 filename/content-type
-  ///    判格式，叫 `avatar.jpg` 的 PNG 会被当成 JPEG 处理。
+  /// 「跳过裁剪」这个选择交给用户（设置 → 换头像跳过裁剪），默认关闭，
+  /// 行为与上游一致。开了之后：
+  /// - `imageQuality: 100` 且不传尺寸约束，`image_picker` 不解码重编码，
+  ///   PNG 的 alpha 完整保留；
+  /// - 上传时带原始文件名和真实 MIME，服务端不会把 PNG 当成 JPEG；
+  /// - 选完图立刻读成字节，不再依赖 `image_picker` 的临时文件（它会被清理，
+  ///   晚一步就是 `PathNotFoundException`）。
   Future<void> _pickImg() async {
     try {
       final picked = await _imagePicker.pickImage(
@@ -484,25 +482,54 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
       if (picked == null || !mounted) return;
 
-      final bytes = await File(picked.path).readAsBytes();
+      final needCrop =
+          ImageUtils.needCrop(CropScene.avatar) && PlatformUtils.isMobile;
+
+      // 裁剪走原路径；跳过裁剪则把原图搬到自己的路径再上传
+      String? imagePath;
+      if (needCrop) {
+        final croppedFile = await ImageCropper.platform.cropImage(
+          sourcePath: picked.path,
+          uiSettings: [
+            AndroidUiSettings(
+              toolbarTitle: '裁剪',
+              toolbarColor: theme.colorScheme.secondaryContainer,
+              toolbarWidgetColor: theme.colorScheme.onSecondaryContainer,
+              statusBarLight: theme.isLight,
+              aspectRatioPresets: const [CropAspectRatioPresetCustom()],
+              lockAspectRatio: true,
+              hideBottomControls: true,
+              cropStyle: CropStyle.circle,
+              initAspectRatio: const CropAspectRatioPresetCustom(),
+            ),
+            IOSUiSettings(
+              title: '裁剪',
+              aspectRatioPresets: const [CropAspectRatioPresetCustom()],
+              cropStyle: CropStyle.circle,
+              aspectRatioLockEnabled: true,
+              resetAspectRatioEnabled: false,
+              aspectRatioPickerButtonHidden: true,
+            ),
+          ],
+        );
+        File(picked.path).tryDel();
+        imagePath = croppedFile?.path;
+      } else {
+        imagePath = await ImageUtils.keepOriginal(picked.path);
+      }
+      if (imagePath == null) return;
+
+      final bytes = await File(imagePath).readAsBytes();
       if (bytes.isEmpty) {
         SmartDialog.showToast('读取图片失败');
         return;
       }
-
       final mime =
-          picked.mimeType ??
-          lookupMimeType(picked.path, headerBytes: bytes) ??
-          'image/jpeg';
-      // 头像必须是静态图，动图先挡掉，免得服务端拒绝后用户不知道原因
+          lookupMimeType(imagePath, headerBytes: bytes) ?? 'image/jpeg';
       if (mime.contains('gif')) {
         SmartDialog.showToast('头像不支持动图，请换一张');
         return;
       }
-
-      final name = picked.name.isNotEmpty
-          ? picked.name
-          : 'avatar.${mime.split('/').last}';
 
       final res = await Request().post(
         '/x/member/web/face/update',
@@ -512,7 +539,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           'DisplayRank': 10000,
           'face': MultipartFile.fromBytes(
             bytes,
-            filename: name,
+            filename: 'avatar.${mime.split('/').last}',
             contentType: DioMediaType.parse(mime),
           ),
         }),
@@ -526,8 +553,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
       } else {
         SmartDialog.showToast(res.data['message'] ?? '修改失败');
       }
+      if (!needCrop) File(imagePath).tryDel();
     } catch (e) {
       SmartDialog.showToast(e.toString());
     }
   }
+}
+
+class CropAspectRatioPresetCustom implements CropAspectRatioPresetData {
+  const CropAspectRatioPresetCustom();
+
+  @override
+  (int, int) get data => const (1, 1);
+
+  @override
+  String get name => '1x1 (customized)';
 }

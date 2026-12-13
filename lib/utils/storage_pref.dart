@@ -357,6 +357,16 @@ abstract final class Pref {
   static bool get checkDynamic =>
       _setting.get(SettingBoxKey.checkDynamic, defaultValue: true);
 
+  /// 选图后跳过裁剪、直接上传原图。默认 false = 保持上游的裁剪行为。
+  static bool get skipCropAvatar =>
+      _setting.get(SettingBoxKey.skipCropAvatar, defaultValue: false);
+
+  static bool get skipCropDyn =>
+      _setting.get(SettingBoxKey.skipCropDyn, defaultValue: false);
+
+  static bool get skipCropFavCover =>
+      _setting.get(SettingBoxKey.skipCropFavCover, defaultValue: false);
+
   static int get dynamicPeriod =>
       _setting.get(SettingBoxKey.dynamicPeriod, defaultValue: 5);
 

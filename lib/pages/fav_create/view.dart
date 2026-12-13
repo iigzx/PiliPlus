@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
+import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -132,7 +133,9 @@ class _CreateFavPageState extends State<CreateFavPage> {
       );
       if (pickedFile != null && mounted) {
         String imgPath = pickedFile.path;
-        if (PlatformUtils.isMobile) {
+        final needCrop =
+            ImageUtils.needCrop(CropScene.favCover) && PlatformUtils.isMobile;
+        if (needCrop) {
           final croppedFile = await ImageCropper.platform.cropImage(
             sourcePath: imgPath,
             uiSettings: [
@@ -159,6 +162,11 @@ class _CreateFavPageState extends State<CreateFavPage> {
             File(imgPath).tryDel();
             imgPath = croppedFile.path;
           }
+        } else {
+          // 跳过裁剪：把原图搬出自己的路径（image_picker 会清理临时文件）
+          final kept = await ImageUtils.keepOriginal(imgPath);
+          if (kept == null) return;
+          imgPath = kept;
         }
         MsgHttp.uploadImage(
           path: imgPath,

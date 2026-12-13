@@ -57,14 +57,24 @@ Settings → Auto check-in → "View log" shows the last 300 lines. On mobile th
 
 Writes are serialised through a single Future chain. Concurrent open/write/close on the same append handle truncates lines — we hit that and it produced half-line garbage in the log.
 
-### 2. Avatar: skip cropping, upload the original
+### 2. Skip cropping after picking an image (optional, per scene)
 
-Edit profile → tap avatar → the picked image is uploaded directly, with no crop screen.
+Settings → General, three independent switches, **all off by default** (upstream behaviour):
+
+| Switch | Effect |
+|---|---|
+| Skip crop for avatar | Edit profile → tap avatar uploads the original, no crop screen |
+| Skip crop for dynamics | Hides the crop button on image thumbnails; originals are used as-is |
+| Skip crop for favourite cover | Creating a favourite uploads the picked cover directly |
+
+When enabled:
 
 - Original bytes preserved: `imageQuality: 100` with no size constraint means `image_picker` does not decode and re-encode, so PNG alpha survives.
-- Original filename and MIME are sent, so the server does not treat a PNG as a JPEG.
-- The file is **read into memory immediately** — `image_picker` cleans up its temp files afterwards, and using the path later throws `PathNotFoundException`.
-- GIFs are rejected with a message, because the avatar endpoint does not accept animated images.
+- Real MIME is sent (sniffed from the file header), so the server does not treat a PNG as a JPEG.
+- The original is moved into the app's temp dir before upload — `image_picker` cleans up its own temp files, and reusing the path throws `PathNotFoundException`.
+- GIFs are rejected for avatars, because that endpoint does not accept animated images.
+
+> The three switches are independent. Turning on only the avatar one leaves dynamics and favourites cropping as before.
 
 <br/>
 
