@@ -49,8 +49,15 @@ class BiuCoinTask extends CheckinTask {
     // ---- 1. 登录态探针：比业务接口的 -101 更早定位问题 ----
     try {
       final me = await CheckinHttp.biuMyInfo(account);
-      final mid = (me['data'] as Map?)?['mid'];
-      CheckinLog.i(tag, 'myinfo -> code=${me['code']} mid=$mid');
+      final data = me['data'] as Map?;
+      final mid = data?['mid'];
+      // vip 是同服务器给的会员态，比主站 nav 可靠；用来预判 -707，省一次白打
+      final vip = data?['vip'] as Map?;
+      final vipStatus = vip?['vip_status'];
+      CheckinLog.i(
+        tag,
+        'myinfo -> code=${me['code']} mid=$mid vip_status=$vipStatus',
+      );
       if (me['code'] != 0) {
         return skip('biligame 不认这个登录态（code=${me['code']}）');
       }
@@ -129,19 +136,25 @@ class BiuCoinTask extends CheckinTask {
       );
       var claimed = 0;
       var rewardDenied = 0;
+      var pendingTodo = 0;
       for (final g in groups) {
         if (g is! Map) continue;
         final tasks = g['task_list'] as List? ?? const [];
         for (final t in tasks) {
           if (t is! Map) continue;
           final id = t['task_id'];
+          final status = t['status'];
+          // TaskItem 常量：0=UNCOMPLETED 1=PENDING(待领取) 2=COMPLETED(已领取)
           CheckinLog.i(
             tag,
-            'task id=$id status=${t['status']} '
-                'title=${t['task_name'] ?? t['title'] ?? t['name'] ?? '-'}',
+            'task id=$id status=$status name=${t['name'] ?? '-'}',
           );
-          if (t['status'] == 0) continue; // 未完成，领了会被拒
           if (id == null) continue;
+          // 只有 status==1 才是「待领取」；0 要先去完成任务，2 已经领过
+          if (status != 1) {
+            if (status == 0) pendingTodo++;
+            continue;
+          }
           try {
             final j = await CheckinHttp.biuTaskReward(account, '$id');
             CheckinLog.i(
@@ -151,22 +164,28 @@ class BiuCoinTask extends CheckinTask {
             if (j['code'] == 0) {
               gained += _rewardSum(t['reward_rule_list']);
               claimed++;
-            } else if (j['code'] == -11203) {
-              // 已领取 / 不符合条件，正常
-            } else if (j['code'] == -352 || j['code'] == -412) {
-              // 极验风控：官方这个接口带 challenge/validate/seccode，
-              // 客户端没有验证码能力，按业务拒绝记录，不算网络失败
+            } else if (j['code'] == -1017) {
+              // 风控统一出口：需要极验/图片验证码，客户端做不了，跳过该项
               rewardDenied++;
+              CheckinLog.w(tag, 'task $id needs captcha (-1017)');
+            } else if (j['code'] == -707) {
+              // 功能未开放，当日熔断
+              return skip('该账号未开通 Biu 币功能（-707）');
+            } else if (j['code'] == -908) {
+              // CODE_FORBID：该任务禁止操作，跳过
             } else {
+              CheckinLog.w(tag, 'task $id failed code=${j['code']}');
               failed = true;
             }
-          } on CheckinHttpError {
+          } on CheckinHttpError catch (e) {
+            CheckinLog.w(tag, 'task $id network: ${e.message}');
             failed = true;
           }
         }
       }
       if (claimed > 0) notes.add('领奖 $claimed 项');
-      if (rewardDenied > 0) notes.add('风控拦截 $rewardDenied 项');
+      if (rewardDenied > 0) notes.add('需验证码 $rewardDenied 项');
+      if (pendingTodo > 0) notes.add('待完成 $pendingTodo 项');
     } on CheckinHttpError catch (e) {
       notes.add('任务列表失败：${e.message}');
       failed = true;

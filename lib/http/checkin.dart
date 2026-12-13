@@ -6,6 +6,7 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:uuid/v4.dart';
 
 /// 签到相关接口。
 ///
@@ -323,53 +324,74 @@ abstract final class CheckinHttp {
     ),
   );
 
-  /// 所有业务接口都是 POST，`csrf_token` 放 body。
+  /// 客户端必带的公共参数（`BiligameRequestInterceptor#commonParam`）。
+  /// 逆向确认：只带 `sdk_type` 也能 code=0，但缺 `cur_host/client/request_id/buvid`
+  /// 时服务端上下文不完整，出现过 `data=null`；跟着客户端补齐更稳。
+  static Map<String, String> _biuCommon() => {
+    'sdk_type': '1',
+    'cur_host': 'app',
+    'client': 'android',
+    'request_id': const UuidV4().generate(),
+    'buvid': Pref.buvid,
+  };
+
+  /// 所有业务接口都是 POST。
+  ///
+  /// 注意 `task/get/reward` 与 `task/list` 的参数**全在 query**、body 为空
+  /// （`BiligameBaseApiService` 用 `@Query`，无 `@Body`/`@FormUrlEncoded`）；
+  /// 只有签到类接口把 `csrf_token` 放 body。所以 [csrfInBody] 要按接口区分。
   static Future<Map<String, dynamic>> _biuPost(
     Account account,
     String path, {
     Map<String, String> query = const {},
-    Map<String, String> body = const {},
+    bool csrfInBody = false,
   }) => _call(() {
-    final q = <String, String>{...query, 'buvid': Pref.buvid};
+    final q = <String, String>{..._biuCommon(), ...query};
     final uri = Uri.parse('$_biuUser/$path').replace(queryParameters: q);
     return Request().post(
       uri.toString(),
-      data: <String, dynamic>{'csrf_token': account.csrf, ...body},
+      data: csrfInBody ? <String, dynamic>{'csrf_token': account.csrf} : null,
       options: Options(
         extra: {'account': account},
-        contentType: Headers.formUrlEncodedContentType,
+        contentType: csrfInBody ? Headers.formUrlEncodedContentType : null,
         headers: {'referer': _biuReferer},
       ),
     );
   });
 
   /// 签到状态。官方是 POST（`BiligameBaseApiService#signInInfo`）。
-  static Future<Map<String, dynamic>> biuSignInfo(Account account) =>
-      _biuPost(account, 'sign_in/info', query: {'type': '1', 'sdk_type': '1'});
+  static Future<Map<String, dynamic>> biuSignInfo(Account account) => _biuPost(
+    account,
+    'sign_in/info',
+    query: {'type': '1'},
+    csrfInBody: true,
+  );
 
   /// 执行签到。
-  static Future<Map<String, dynamic>> biuSign(Account account) =>
-      _biuPost(account, 'sign_in/sign_in', query: {'type': '1', 'sdk_type': '1'});
+  static Future<Map<String, dynamic>> biuSign(Account account) => _biuPost(
+    account,
+    'sign_in/sign_in',
+    query: {'type': '1'},
+    csrfInBody: true,
+  );
 
+  /// 任务列表：body 为空，参数全在 query。
   static Future<Map<String, dynamic>> biuTaskList(Account account) =>
-      _biuPost(account, 'task/list', query: {'sdk_type': '1'});
+      _biuPost(account, 'task/list');
 
-  /// 领任务奖励。
+  /// 领任务奖励：只带 `task_id`，**不需要任何极验参数**。
   ///
-  /// 官方的 `getTaskRewardWithRiskControl` 会带极验参数（challenge/validate/
-  /// seccode/token/gs/captcha_code），触发风控时缺这些会失败——按业务拒绝处理。
+  /// 逆向确认（`TaskViewModel$getTaskReward$1` 用 mask=254 把 7 个验证码字段全置空）：
+  /// 正常领奖就是空 body + query 里的 task_id。只有服务端返回 `-1017` 才需要
+  /// challenge/validate/seccode/user_id 重发，那条路要过 WebView 极验，客户端做不了。
   static Future<Map<String, dynamic>> biuTaskReward(
     Account account,
     String taskId,
-  ) => _biuPost(
-    account,
-    'task/get/reward',
-    query: {'sdk_type': '1', 'task_id': taskId},
-    body: {'task_id': taskId},
-  );
+  ) => _biuPost(account, 'task/get/reward', query: {'task_id': taskId});
 
+  /// 余额：`data.balance` 是 long，`type=1` 必填。
   static Future<Map<String, dynamic>> biuBalance(Account account) =>
-      _biuPost(account, 'currency/balance', query: {'sdk_type': '1'});
+      _biuPost(account, 'currency/balance', query: {'type': '1'});
 }
 
 /// 网络层异常。任务层据此返回 CheckinStatus.failed。
