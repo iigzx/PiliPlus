@@ -120,7 +120,18 @@ class BiuCoinTask extends CheckinTask {
       }
     } else {
       final rules = (data?['reward_rule_list'] as List?) ?? const [];
-      final days = rules.where((e) => e is Map && e['rewarded'] == true).length;
+      // rewarded 实测可能是 true / 1 / "1" 三种，不能只判 == true
+      // （之前一直显示「累计 0 天」就是这个原因）
+      final days = rules.where((e) {
+        if (e is! Map) return false;
+        final v = e['rewarded'];
+        return v == true || v == 1 || v == '1';
+      }).length;
+      CheckinLog.i(
+        tag,
+        'signInfo: can_sign_in=${data?['can_sign_in']} '
+            'rules=${rules.length} rewarded=$days',
+      );
       notes.add('今日已签（累计 $days 天）');
     }
 
