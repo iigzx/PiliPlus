@@ -194,3 +194,15 @@ v1 报告 §2.1 引的 H5 axios 拦截器原文就是无条件注入：
 
 `task/list` 若长期返回 `data=null`，不要反复调参——`vip_status`、`balance`、签到都正常
 就说明服务端确实没有下发任务，属预期。
+
+### 日志在哪（各平台）
+
+| 平台 | 路径 | 备注 |
+|---|---|---|
+| Windows | `%APPDATA%\com.example\piliplus\logs\checkin.log` | 若 `com.example\piliplus` 是软链则跟着走 |
+| Android | `/data/data/com.example.piliplus/files/logs/checkin.log` | 应用私有目录，`getApplicationSupportDirectory()` |
+| Linux/macOS | `~/.local/share/com.example.piliplus/logs/`、`~/Library/Application Support/com.example.piliplus/logs/` | 同上 |
+
+**手机端最简单的方式不是找文件，而是用 UI**：设置 → 自动签到 → 「查看签到日志」→「分享」，
+走系统分享把日志发到任意 App。root 手机也可以用 `su -c 'cat /data/data/com.example.piliplus/files/logs/checkin.log'`
+或 `adb shell run-as com.example.piliplus cat files/logs/checkin.log`（debug 包才允许 `run-as`）。
