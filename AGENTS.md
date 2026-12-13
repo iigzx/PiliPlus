@@ -37,9 +37,11 @@ git push git@github.com:iigzx/PiliPlus.git main
 - NEVER: 为「精简」合并功能性重复代码。`build.yml` 里三个 Android 上传步骤看着重复，实际是三个不同 ABI，合并后必须下 75 MB 全量。
 - NEVER: 在 CI 里静默吞掉签名 secret 缺失，必须 `::error::` 硬失败。
 - NEVER: 用 `archive: false` 传多个文件（`upload-artifact` 只允许单文件）。
+- MUST: 渠道化的 app 请求，`mobi_app` / `app-key` 头 / 签名 appkey 三者必须同一渠道（走 `Options.extra` 的 `appkey`/`appsec` 覆盖，不要全局改 `Constants.appKey`）。
 
 ## 笔记
 
+- 2026-12-13: 首页推荐流加了「国际版」来源。**`x/v2/feed/index` 的内容只由 `mobi_app` 决定**，跟 appkey/UA 无关（用国内粉版 key 签 `android_i`，返回的仍是国际版内容；反向同理）。实测：`android` 9 条 + 1 广告 + 兴趣选择卡；`android_i` 8~10 条、**0 广告、无兴趣选择卡**、单列 `small_cover_v2`；`android_hd` 单页 **20 条** 0 广告。原「App 端」是混搭身份（参数 `android_i`、签名和 UA 却是 HD 的），现已拆开：App 端 = 国内 `android`，国际版 = `android_i`。对照组脚本在 Bilibili-RE `scripts/probe_feed_channel.py`，结论文档 `docs/05-业务功能/08-首页推荐流渠道分流.md`。
 - 2026-12-13: 自动签到四模块全部打通，双端实测。三条铁律：① 已领 ≠ 失败（`69198`/`69818`/`235004` → `already`，否则每次启动重跑）② `allOk` 只由 `failed` 决定 ③ 上报 `code 0` ≠ 到账（浏览任务要等 `state` 变 3，两轮复查 8s+8s）。
 - 2026-12-13: Biu 币的 `.biligame.com` 登录态靠客户端自己写（官方登录时把 cookie 值复制到每个 domain，服务端从不下发）。**每个 POST 都要带 `csrf_token`**，这是 H5 axios 拦截器无条件注入的，v2 逆向报告只看 Retrofit 注解漏了这层。
 - 2026-12-13: 选图跳过裁剪做了两个开关（头像、收藏夹封面），默认全关。动态发布的裁剪是用户主动点铅笔按钮的可选操作，不需要跳过，已确认删除。

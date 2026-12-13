@@ -119,15 +119,31 @@ Future<void> _showRcmdSourceDialog(
     builder: (context) => SelectDialog<RcmdSource>(
       title: '首页推荐来源',
       value: Pref.rcmdSource,
-      values: RcmdSource.values.map((e) => (e, e.label)).toList(),
+      // 展示顺序与 enum 下标解耦：enum 下标是持久化键，不能为了排序去动它
+      values: const [
+        RcmdSource.app,
+        RcmdSource.intl,
+        RcmdSource.web,
+        RcmdSource.desktop,
+      ].map((e) => (e, e.label)).toList(),
       subtitleBuilder: (context, index, type) {
-        if (type == .desktop) {
-          return const Text(
-            '沿用公开的网页推荐接口，按哔哩哔哩官方 Windows 客户端'
-            '首页实际发送的参数组合请求，不涉及私有接口与设备指纹',
-          );
+        switch (type) {
+          case RcmdSource.app:
+            return const Text(
+              '国内主渠道（mobi_app=android），会下发信息流广告与兴趣选择卡，广告在本地过滤',
+            );
+          case RcmdSource.intl:
+            return const Text(
+              '国际版渠道（mobi_app=android_i），单列卡片，不下发信息流广告与兴趣选择卡',
+            );
+          case RcmdSource.desktop:
+            return const Text(
+              '沿用公开的网页推荐接口，按哔哩哔哩官方 Windows 客户端'
+              '首页实际发送的参数组合请求，不涉及私有接口与设备指纹',
+            );
+          case RcmdSource.web:
+            return null;
         }
-        return null;
       },
     ),
   );

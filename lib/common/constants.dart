@@ -26,6 +26,24 @@ abstract final class Constants {
   static const String statisticsApp =
       '{"appId":1,"platform":3,"version":"8.43.0","abtest":""}';
 
+  /// 国内 Android 主渠道（`mobi_app=android`）的 appkey / appsec。
+  ///
+  /// 服务端对 `x/v2/feed/index` 只按 `mobi_app` 分流、不校验签名一致性，
+  /// 但签名保持与 `mobi_app` 一致可以让请求在其它 app 接口上也说得通。
+  static const String appKeyAndroid = '1d8b6e7d45233436';
+  static const String appSecAndroid = '560c52ccd288fed045859ed18bffd973';
+
+  /// 国际版（`com.bilibili.app.in`，`mobi_app=android_i`）渠道身份。
+  ///
+  /// 3.20.4 是归档里国际版的最新可分析版本；appkey 取自 libbili 的
+  /// `i1=0 / android_i` 分支（见 Bilibili-RE docs/04-原生层/03）。
+  static const String appKeyIntl = 'bb3101000e232e27';
+  static const String appSecIntl = '36efcfed79309338ced0380abd824ac1';
+  static const String userAgentIntl =
+      'Mozilla/5.0 BiliDroid/3.20.4 (bbcallen@gmail.com) os/android model/android_i mobi_app/android_i build/3200400 channel/master innerVer/3200400 osVer/15 network/2';
+  static const String statisticsIntl =
+      '{"appId":1,"platform":3,"version":"3.20.4","abtest":""}';
+
   static const baseHeaders = {
     // 'referer': HttpString.baseUrl,
     'env': 'prod',

@@ -134,12 +134,44 @@ abstract final class VideoHttp {
   }
 
   // 添加额外的loginState变量模拟未登录状态
+  //
+  // [intl] 为 true 时按国际版渠道（`mobi_app=android_i`）请求：
+  // build / UA / 带 `app-key` 头 / 签名 appkey 全部换成国际版身份，
+  // `c_locale` 与 `s_locale` 用 en_US（国际版默认语言，服务端据此
+  // 给条目带 `translated_status` 翻译标记）。
+  // 非 [intl] 时是国内主渠道（`mobi_app=android`）身份。
   static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({
     required int freshIdx,
+    bool intl = false,
   }) async {
-    final params = {
-      'build': 8430300,
-      'c_locale': 'zh_CN',
+    final Map<String, Object> params;
+    final Map<String, String> channelHeaders;
+    if (intl) {
+      params = {
+        'build': 3200400,
+        'c_locale': 'en_US',
+        'mobi_app': 'android_i',
+        's_locale': 'en_US',
+        'statistics': Constants.statisticsIntl,
+      };
+      channelHeaders = {
+        'app-key': 'android_i',
+        'User-Agent': Constants.userAgentIntl,
+      };
+    } else {
+      params = {
+        'build': 8430300,
+        'c_locale': 'zh_CN',
+        'mobi_app': 'android',
+        's_locale': 'zh_CN',
+        'statistics': Constants.statisticsApp,
+      };
+      channelHeaders = {
+        'app-key': 'android',
+        'User-Agent': Constants.userAgentApp,
+      };
+    }
+    params.addAll({
       'channel': 'master',
       'column': 2,
       'device': 'phone',
@@ -154,18 +186,18 @@ abstract final class VideoHttp {
       'guidance': 1,
       'https_url_req': 1,
       'idx': freshIdx,
-      'mobi_app': 'android_i',
       'network': 'wifi',
       'platform': 'android',
       'player_net': 1,
       'pull': freshIdx == 0 ? 'true' : 'false',
       'qn': 32,
       'recsys_mode': 0,
-      's_locale': 'zh_CN',
       'splash_id': '',
-      'statistics': Constants.statisticsApp,
       'voice_balance': 0,
-    };
+    });
+    final (signKey, signSec) = intl
+        ? (Constants.appKeyIntl, Constants.appSecIntl)
+        : (Constants.appKeyAndroid, Constants.appSecAndroid);
     final res = await Request().get(
       Api.recommendListApp,
       queryParameters: params,
@@ -176,13 +208,14 @@ abstract final class VideoHttp {
           'fp_remote': '1111111111111111111111111111111111111111111111111111111111111111',
           'session_id': '11111111',
           'env': 'prod',
-          'app-key': 'android_hd',
-          'User-Agent': Constants.userAgent,
           'x-bili-trace-id': Constants.traceId,
           'x-bili-aurora-eid': '',
           'x-bili-aurora-zone': '',
           'bili-http-engine': 'cronet',
+          ...channelHeaders,
         },
+        // 让签名与本渠道的 appkey/appsec 对齐（拦截器默认用 HD 那一对）
+        extra: {'appkey': signKey, 'appsec': signSec},
       ),
     );
     if (res.data['code'] == 0) {

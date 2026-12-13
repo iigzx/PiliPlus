@@ -30,6 +30,11 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   Future<LoadingState> customGetData() {
     return switch (rcmdSource) {
       RcmdSource.app => VideoHttp.rcmdVideoListApp(freshIdx: page),
+      // 国际版渠道：单列卡片、不下发信息流广告与兴趣选择卡
+      RcmdSource.intl => VideoHttp.rcmdVideoListApp(
+        freshIdx: page,
+        intl: true,
+      ),
       // 桌面端：与官方 Windows 客户端一致，每次请求 30 条
       RcmdSource.desktop => VideoHttp.rcmdVideoList(
         freshIdx: page,

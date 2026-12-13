@@ -1,6 +1,7 @@
 // edit from package:dio_cookie_manager
 import 'dart:io';
 
+import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
@@ -76,7 +77,15 @@ class AccountManager extends Interceptor {
         if (!account.accessKey.isNullOrEmpty) {
           dataPtr['access_key'] = account.accessKey!;
         }
-        AppSign.appSign(dataPtr..remove('sign'));
+        // 渠道化的请求可以按需替换签名身份（例如首页国际版推荐流的
+        // `mobi_app=android_i` 必须配白版 appkey），默认仍是 HD 那一对
+        final appkey = options.extra['appkey'] as String?;
+        final appsec = options.extra['appsec'] as String?;
+        AppSign.appSign(
+          dataPtr..remove('sign'),
+          appkey: appkey ?? Constants.appKey,
+          appsec: appsec ?? Constants.appSec,
+        );
         // if (kDebugMode) debugPrint(dataPtr.toString());
       }
       return handler.next(options);
