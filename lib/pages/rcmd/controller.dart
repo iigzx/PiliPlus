@@ -1,5 +1,6 @@
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
+import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart'
     show RefreshImplMixin;
@@ -12,6 +13,9 @@ class RcmdController extends CommonListController with RefreshImplMixin {
 
   /// 可在设置页切换后立即生效，无需重启
   RcmdSource rcmdSource = Pref.rcmdSource;
+
+  /// 首页刷新语义（`fresh_type`），同样切换后立即生效
+  RcmdFreshType freshType = Pref.rcmdFreshType;
 
   int? lastRefreshAt;
   late bool savedRcmdTip = Pref.savedRcmdTip;
@@ -29,19 +33,26 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   @override
   Future<LoadingState> customGetData() {
     return switch (rcmdSource) {
-      RcmdSource.app => VideoHttp.rcmdVideoListApp(freshIdx: page),
-      // 国际版渠道：单列卡片、不下发信息流广告与兴趣选择卡
-      RcmdSource.intl => VideoHttp.rcmdVideoListApp(
+      // App 系三个渠道共用同一接口，只换渠道身份
+      RcmdSource.app ||
+      RcmdSource.intl ||
+      RcmdSource.hd => VideoHttp.rcmdVideoListApp(
         freshIdx: page,
-        intl: true,
+        channel: rcmdSource,
+        freshType: freshType,
       ),
       // 桌面端：与官方 Windows 客户端一致，每次请求 30 条
       RcmdSource.desktop => VideoHttp.rcmdVideoList(
         freshIdx: page,
         ps: 30,
         desktop: true,
+        freshType: freshType,
       ),
-      RcmdSource.web => VideoHttp.rcmdVideoList(freshIdx: page, ps: 20),
+      RcmdSource.web => VideoHttp.rcmdVideoList(
+        freshIdx: page,
+        ps: 20,
+        freshType: freshType,
+      ),
     };
   }
 

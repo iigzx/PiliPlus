@@ -13,6 +13,7 @@ import 'package:PiliPlus/models/common/member/tab_type.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/msg/msg_unread_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
+import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
@@ -305,6 +306,18 @@ abstract final class Pref {
       return RcmdSource.values[index];
     }
     return appRcmd ? RcmdSource.app : RcmdSource.web;
+  }
+
+  /// 首页推荐流的刷新语义（`fresh_type`）。
+  ///
+  /// 默认 [RcmdFreshType.loadMore]：完全复刻上游行为（首屏和翻页都用 4），
+  /// 老用户升级后看到的内容不会突然变化。
+  static RcmdFreshType get rcmdFreshType {
+    final index = _setting.get(SettingBoxKey.rcmdFreshType, defaultValue: -1);
+    if (index >= 0 && index < RcmdFreshType.values.length) {
+      return RcmdFreshType.values[index];
+    }
+    return RcmdFreshType.loadMore;
   }
 
   static String get systemProxyHost =>

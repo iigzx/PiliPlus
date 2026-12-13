@@ -1,4 +1,5 @@
 import 'package:PiliPlus/http/video.dart';
+import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -18,6 +19,12 @@ List<SettingsModel> get recommendSettings => [
     getSubtitle: () => Pref.rcmdSource.label,
     leading: const Icon(Icons.swap_horiz_outlined),
     onTap: _showRcmdSourceDialog,
+  ),
+  NormalModel(
+    title: '首屏刷新语义',
+    getSubtitle: () => Pref.rcmdFreshType.label,
+    leading: const Icon(Icons.tune),
+    onTap: _showFreshTypeDialog,
   ),
   SwitchModel(
     title: '保留首页推荐刷新',
@@ -123,6 +130,7 @@ Future<void> _showRcmdSourceDialog(
       values: const [
         RcmdSource.app,
         RcmdSource.intl,
+        RcmdSource.hd,
         RcmdSource.web,
         RcmdSource.desktop,
       ].map((e) => (e, e.label)).toList(),
@@ -135,6 +143,11 @@ Future<void> _showRcmdSourceDialog(
           case RcmdSource.intl:
             return const Text(
               '国际版渠道（mobi_app=android_i），单列卡片，不下发信息流广告与兴趣选择卡',
+            );
+          case RcmdSource.hd:
+            return const Text(
+              'HD 平板渠道（mobi_app=android_hd），单页固定 20 条、几乎无广告、'
+              '16:9 封面、时长整体偏短',
             );
           case RcmdSource.desktop:
             return const Text(
@@ -169,4 +182,47 @@ void _switchRcmdSource(RcmdSource value, VoidCallback setState) {
     if (kDebugMode) debugPrint('$e');
   }
   SmartDialog.showToast('已切换为${value.label}');
+}
+
+Future<void> _showFreshTypeDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<RcmdFreshType>(
+    context: context,
+    builder: (context) => SelectDialog<RcmdFreshType>(
+      title: '首屏刷新语义',
+      value: Pref.rcmdFreshType,
+      values: RcmdFreshType.values.map((e) => (e, e.label)).toList(),
+      subtitleBuilder: (context, index, type) => switch (type) {
+        RcmdFreshType.loadMore => const Text(
+          '上游一直写死用这个：服务端偏向短内容（实测时长中位 130s，<3 分钟占 57%）',
+        ),
+        RcmdFreshType.refresh => const Text(
+          '下拉刷新的语义，服务端给的内容明显更长（实测中位 395s，>20 分钟占 16%）',
+        ),
+        RcmdFreshType.firstEnter => const Text(
+          '官方网页版首屏用的值，时长分布居中（实测中位 270s）',
+        ),
+      },
+    ),
+  );
+  if (res != null) {
+    _switchFreshType(res, setState);
+  }
+}
+
+void _switchFreshType(RcmdFreshType value, VoidCallback setState) {
+  GStorage.setting
+      .put(SettingBoxKey.rcmdFreshType, value.index)
+      .whenComplete(setState);
+  try {
+    Get.find<RcmdController>()
+      ..freshType = value
+      ..lastRefreshAt = null
+      ..onReload();
+  } catch (e) {
+    if (kDebugMode) debugPrint('$e');
+  }
+  SmartDialog.showToast('首屏语义：${value.label}');
 }

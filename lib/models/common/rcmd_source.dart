@@ -12,6 +12,9 @@ import 'package:PiliPlus/models/common/enum_with_label.dart';
 ///   客户端首页实际发送的参数组合（`plat=1`、`feed_version=V1`、
 ///   `fresh_type` 操作类型、`x_num`/`y_num` 网格尺寸、`ps=30`），
 ///   不涉及私有接口或设备指纹。
+/// - [hd]：HD 平板渠道（`mobi_app=android_hd`）。实测与国内渠道的差异：
+///   单页固定 20 条（`ps` 改不动）、几乎无广告、`config.column=1` 要求单列、
+///   封面比例 16:9（国内是 4:3）、时长中位明显更短。
 ///
 /// 渠道路由完全由 `mobi_app` 决定：把它换成国际版值但沿用国内 appkey 签名，
 /// 返回的仍是国际版内容（服务端在校验签名之前就按渠道切了配置）。
@@ -21,6 +24,7 @@ enum RcmdSource implements EnumWithLabel {
   web('Web 端'),
   desktop('桌面端 / PC'),
   intl('国际版'),
+  hd('HD 平板'),
   ;
 
   @override

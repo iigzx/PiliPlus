@@ -44,6 +44,11 @@ abstract final class Constants {
   static const String statisticsIntl =
       '{"appId":1,"platform":3,"version":"3.20.4","abtest":""}';
 
+  /// HD 平板渠道（`mobi_app=android_hd`）的统计串。
+  /// appkey/appsec 与 UA 复用 [appKey] / [appSec] / [userAgent]（本来就是 HD 那套）。
+  static const String statisticsHd =
+      '{"appId":5,"platform":3,"version":"2.0.1","abtest":""}';
+
   static const baseHeaders = {
     // 'referer': HttpString.baseUrl,
     'env': 'prod',

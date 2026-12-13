@@ -9,6 +9,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
+import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
@@ -59,7 +60,10 @@ abstract final class VideoHttp {
     required int ps,
     required int freshIdx,
     bool desktop = false,
+    RcmdFreshType? freshType,
   }) async {
+    // 用户没指定就用上游默认值（首屏和翻页都是 4）
+    final ft = freshType ?? RcmdFreshType.loadMore;
     final Map<String, Object> params;
     if (desktop) {
       params = <String, Object>{
@@ -68,7 +72,7 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         // 0 初次进入、3 下拉刷新、4 加载更多
-        'fresh_type': freshIdx == 0 ? 0 : 4,
+        'fresh_type': freshIdx == 0 ? ft.firstPageCode : ft.nextPageCode,
         'x_num': 3,
         'y_num': 4,
         'pc_wx_install': 0,
@@ -82,7 +86,7 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         'brush': freshIdx,
-        'fresh_type': 4,
+        'fresh_type': freshIdx == 0 ? ft.firstPageCode : ft.nextPageCode,
       };
     }
     final res = await Request().get(
@@ -135,42 +139,81 @@ abstract final class VideoHttp {
 
   // 添加额外的loginState变量模拟未登录状态
   //
-  // [intl] 为 true 时按国际版渠道（`mobi_app=android_i`）请求：
-  // build / UA / 带 `app-key` 头 / 签名 appkey 全部换成国际版身份，
-  // `c_locale` 与 `s_locale` 用 en_US（国际版默认语言，服务端据此
-  // 给条目带 `translated_status` 翻译标记）。
-  // 非 [intl] 时是国内主渠道（`mobi_app=android`）身份。
+  // 三个渠道（[channel]），差别只在身份参数与签名 appkey：
+  //
+  // | 渠道 | mobi_app | appkey | build | locale |
+  // |---|---|---|---|---|
+  // | domestic | android | 1d8b6e7d45233436 | 8430300 | zh_CN |
+  // | intl | android_i | bb3101000e232e27 | 3200400 | en_US |
+  // | hd | android_hd | dfca71928277209b | 2001100 | zh_CN |
+  //
+  // HD 渠道的实测差异（同一账号、8 轮采样）：单页固定 20 条（`ps` 改不动，
+  // 试过 ps=10/30、column=1/3、flush=1 都仍是 20），`config.column=1`
+  // （服务端要求单列布局）、`small_cover_wh_ratio=1.77778`（16:9）、
+  // 几乎无广告、时长中位明显短于国内渠道。
+  //
+  // [freshType] 只对首屏（`freshIdx == 0`）生效；翻页固定用 4，与上游一致。
+  // App 端对 fresh_type 的响应比 Web 端弱得多（交替对照 118 vs 116 条样本，
+  // 中位 506s vs 518s，差异在噪声内），但传了不会报错。
   static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({
     required int freshIdx,
-    bool intl = false,
+    RcmdSource channel = RcmdSource.app,
+    RcmdFreshType? freshType,
   }) async {
-    final Map<String, Object> params;
-    final Map<String, String> channelHeaders;
-    if (intl) {
-      params = {
-        'build': 3200400,
-        'c_locale': 'en_US',
-        'mobi_app': 'android_i',
-        's_locale': 'en_US',
-        'statistics': Constants.statisticsIntl,
-      };
-      channelHeaders = {
-        'app-key': 'android_i',
-        'User-Agent': Constants.userAgentIntl,
-      };
-    } else {
-      params = {
-        'build': 8430300,
-        'c_locale': 'zh_CN',
-        'mobi_app': 'android',
-        's_locale': 'zh_CN',
-        'statistics': Constants.statisticsApp,
-      };
-      channelHeaders = {
-        'app-key': 'android',
-        'User-Agent': Constants.userAgentApp,
-      };
-    }
+    // 渠道身份：参数表 + 请求头 + 签名用的 appkey/appsec 必须同源
+    final (
+      Map<String, Object> channelParams,
+      Map<String, String> channelHeaders,
+      String signKey,
+      String signSec,
+    ) = switch (channel) {
+      RcmdSource.intl => (
+        <String, Object>{
+          'build': 3200400,
+          'c_locale': 'en_US',
+          'mobi_app': 'android_i',
+          's_locale': 'en_US',
+          'statistics': Constants.statisticsIntl,
+        },
+        <String, String>{
+          'app-key': 'android_i',
+          'User-Agent': Constants.userAgentIntl,
+        },
+        Constants.appKeyIntl,
+        Constants.appSecIntl,
+      ),
+      RcmdSource.hd => (
+        <String, Object>{
+          'build': 2001100,
+          'c_locale': 'zh_CN',
+          'mobi_app': 'android_hd',
+          's_locale': 'zh_CN',
+          'statistics': Constants.statisticsHd,
+        },
+        <String, String>{
+          'app-key': 'android_hd',
+          'User-Agent': Constants.userAgent,
+        },
+        Constants.appKey,
+        Constants.appSec,
+      ),
+      _ => (
+        <String, Object>{
+          'build': 8430300,
+          'c_locale': 'zh_CN',
+          'mobi_app': 'android',
+          's_locale': 'zh_CN',
+          'statistics': Constants.statisticsApp,
+        },
+        <String, String>{
+          'app-key': 'android',
+          'User-Agent': Constants.userAgentApp,
+        },
+        Constants.appKeyAndroid,
+        Constants.appSecAndroid,
+      ),
+    };
+    final params = <String, Object>{...channelParams};
     params.addAll({
       'channel': 'master',
       'column': 2,
@@ -195,9 +238,11 @@ abstract final class VideoHttp {
       'splash_id': '',
       'voice_balance': 0,
     });
-    final (signKey, signSec) = intl
-        ? (Constants.appKeyIntl, Constants.appSecIntl)
-        : (Constants.appKeyAndroid, Constants.appSecAndroid);
+    if (freshType != null) {
+      params['fresh_type'] = freshIdx == 0
+          ? freshType.firstPageCode
+          : freshType.nextPageCode;
+    }
     final res = await Request().get(
       Api.recommendListApp,
       queryParameters: params,

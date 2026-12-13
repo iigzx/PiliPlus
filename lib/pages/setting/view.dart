@@ -50,7 +50,7 @@ class _SettingPageState extends State<SettingPage> {
     ),
     _SettingsModel(
       type: .recommendSetting,
-      subtitle: '推荐来源（国内/国际版/web/桌面端）、刷新保留内容、过滤器',
+      subtitle: '推荐来源（国内/国际版/HD/web/桌面端）、刷新语义、过滤器',
       icon: Icon(Icons.explore_outlined),
     ),
     _SettingsModel(
