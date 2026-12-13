@@ -1,0 +1,60 @@
+# PiliPlus
+
+> 上游 `bggRGjQaUbCoE/PiliPlus`（Flutter 写的 B 站第三方客户端）的个人 fork，仓库 `iigzx/PiliPlus`。
+> 加了自动签到和选图跳过裁剪两组功能。
+
+## 概要
+
+- 状态: `active`
+- 语言/平台: Dart / Flutter（Android、iOS、Windows、Linux、macOS）
+- 产物: GitHub Release，11 个资产（android ×3、ios ×1、linux ×4、macos ×1、windows ×2）
+- 当前版本: `2.2.2+1`（`pubspec.yaml` 的 `version`）
+
+## 命令
+
+```bash
+# 构建（本地单平台，仅调试用；正式出包走 CI）
+flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json
+
+# 触发全平台 CI（tag 留空则只出 artifact，不建 Release）
+gh api -X POST repos/iigzx/PiliPlus/actions/workflows/448520919/dispatches \
+  -f ref=main \
+  -f 'inputs[build_android]=true' -f 'inputs[build_ios]=true' \
+  -f 'inputs[build_mac]=true' -f 'inputs[build_win_x64]=true' \
+  -f 'inputs[build_linux_x64]=true' -f 'inputs[tag]=2.2.2'
+
+# 推送（SSH 最稳，HTTPS 常被 Watt/代理打断）
+git push git@github.com:iigzx/PiliPlus.git main
+```
+
+## 规则
+
+<!-- 只写本项目特有的规则；全局规则继承工作区 AGENTS.md，不要在这里重复 -->
+
+- MUST: 改完跑真实构建验证，贴原始输出。Flutter 代码改动至少要过一次 CI 编译。
+- MUST: commit message 写「为什么改」，不只是「改了什么」。
+- NEVER: 改 `README.md` / `README.en.md`（已恢复成上游原样，保持能无冲突合并上游）。
+- NEVER: 为「精简」合并功能性重复代码。`build.yml` 里三个 Android 上传步骤看着重复，实际是三个不同 ABI，合并后必须下 75 MB 全量。
+- NEVER: 在 CI 里静默吞掉签名 secret 缺失，必须 `::error::` 硬失败。
+- NEVER: 用 `archive: false` 传多个文件（`upload-artifact` 只允许单文件）。
+
+## 笔记
+
+- 2026-12-13: 自动签到四模块全部打通，双端实测。三条铁律：① 已领 ≠ 失败（`69198`/`69818`/`235004` → `already`，否则每次启动重跑）② `allOk` 只由 `failed` 决定 ③ 上报 `code 0` ≠ 到账（浏览任务要等 `state` 变 3，两轮复查 8s+8s）。
+- 2026-12-13: Biu 币的 `.biligame.com` 登录态靠客户端自己写（官方登录时把 cookie 值复制到每个 domain，服务端从不下发）。**每个 POST 都要带 `csrf_token`**，这是 H5 axios 拦截器无条件注入的，v2 逆向报告只看 Retrofit 注解漏了这层。
+- 2026-12-13: 选图跳过裁剪做了两个开关（头像、收藏夹封面），默认全关。动态发布的裁剪是用户主动点铅笔按钮的可选操作，不需要跳过，已确认删除。
+- 2026-12-13: CI 签名 secret 名踩了 4 次坑（一直靠猜上游用什么）。固定四个：`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。涉及外部配置时第一步就问清楚，不要猜。
+- 2026-12-13: 上游 bug 两个：① 子 workflow 用 `github.event.inputs.tag` 判断，但 `workflow_call` 调用时该值为空，导致 ios/mac/linux/win 的产物永远挂不上 Release（应为 `inputs.tag`）② rpm 打包 `find -exec mv` 按字母序先搬走 debuginfo 包，发布出去的是 11 KB 空壳。
+- 2026-12-13: 未验证项：Biu 币任务领奖（`task/get/reward`）逻辑已写但从未真实触发，服务端一直 `task/list` 返回 `data=null`（当日无任务）。等有任务时日志会出现 `status=1`。
+
+## 详细文档
+
+本地交接文档在 `.fork-docs/`（**不进仓库**，靠 `.git/info/exclude` 忽略）：
+
+| 文件 | 内容 |
+|---|---|
+| `.fork-docs/AGENTS.md` | 热路径：硬规则、路径表、已实现改动摘要 |
+| `.fork-docs/FORK.md` | 冷路径：每个改动的动机/实现/证据/踩坑，17 KB |
+| `.fork-docs/README.local.md` | 给人看的功能说明 |
+
+签到插件自己的 API 契约笔记在 `lib/plugin/checkin/README.md`（**这个进仓库**，属于代码文档）。
