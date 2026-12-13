@@ -182,3 +182,15 @@ v1 报告 §2.1 引的 H5 axios 拦截器原文就是无条件注入：
 所以 `_biuPost` 的 `csrfInBody` 默认改为 `true`。
 
 业务参数（`task_id` / `type`）仍按官方 `@Query` 放 query，body 只放 csrf_token。
+
+### 后续实测（2026-12-13 晚）
+
+| 现象 | 结论 |
+|---|---|
+| `taskList -> code=0 data=null groups=0 items=0` | **当日无任务**。认证链路已完整（同 cookie 下 `myinfo`/`biuSignInfo`/`balance` 全部 `code=0`），v1 报告用真实账号跑 40+ 脚本也是同样结果。等有任务时会自然出现。 |
+| 普通账号 4 个浏览任务始终 `0/4`、`+0` | 这 4 项只给大会员发分。现在 `run` 开头判一次 `isVip`，非会员直接跳过，省 28 秒（10s+8s+8s）和 4 个无效请求。 |
+| 「累计 0 天」但账号已签 11 天 | `reward_rule_list[].rewarded` 可能是 `true` / `1` / `"1"`，只判 `== true` 会漏。已改成宽松判断。 |
+| `access_key` 分支永不触发 | PiliPlus 的 `account.hive` 只存 cookie（SESSDATA/bili_jct/DedeUserID），`accessKey` 字段是 `null`。所以官方拦截器的 `access_key` 参数在这条链路上传不上去，也不影响结果。 |
+
+`task/list` 若长期返回 `data=null`，不要反复调参——`vip_status`、`balance`、签到都正常
+就说明服务端确实没有下发任务，属预期。
