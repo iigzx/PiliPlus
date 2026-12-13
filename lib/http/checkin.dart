@@ -335,16 +335,19 @@ abstract final class CheckinHttp {
     'buvid': Pref.buvid,
   };
 
-  /// 所有业务接口都是 POST。
+  /// 所有业务接口都是 POST，**每个 POST 的 body 都带 `csrf_token`**。
   ///
-  /// 注意 `task/get/reward` 与 `task/list` 的参数**全在 query**、body 为空
-  /// （`BiligameBaseApiService` 用 `@Query`，无 `@Body`/`@FormUrlEncoded`）；
-  /// 只有签到类接口把 `csrf_token` 放 body。所以 [csrfInBody] 要按接口区分。
+  /// 这是 H5 axios 拦截器的行为（v1 报告 §2.1 原文）：
+  /// `"post" == n && (s.csrf_token = BILI_JCT)` —— 无条件注入，不分接口。
+  /// 实测证据：不带时 `task/list` 回 `-101`（同一个 cookie 下 sign_in/balance 都 0），
+  /// 带上即 0；项目内所有实测脚本（t3/t9）也都是这么发的。
+  ///
+  /// 业务参数（如 `task_id`）仍按官方 `@Query` 放 query，body 只有 csrf_token。
   static Future<Map<String, dynamic>> _biuPost(
     Account account,
     String path, {
     Map<String, String> query = const {},
-    bool csrfInBody = false,
+    bool csrfInBody = true,
   }) => _call(() {
     final q = <String, String>{..._biuCommon(), ...query};
     final uri = Uri.parse('$_biuUser/$path').replace(queryParameters: q);
@@ -375,7 +378,7 @@ abstract final class CheckinHttp {
     csrfInBody: true,
   );
 
-  /// 任务列表：body 为空，参数全在 query。
+  /// 任务列表：业务参数无，body 只有 csrf_token。
   static Future<Map<String, dynamic>> biuTaskList(Account account) =>
       _biuPost(account, 'task/list');
 
