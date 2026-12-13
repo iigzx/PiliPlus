@@ -59,7 +59,7 @@ Writes are serialised through a single Future chain. Concurrent open/write/close
 
 ### 2. Skip cropping after picking an image (optional, per scene)
 
-Settings → General, three independent switches, **all off by default** (upstream behaviour):
+Settings → Other settings, three independent switches, **all off by default** (upstream behaviour):
 
 | Switch | Effect |
 |---|---|
