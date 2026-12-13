@@ -199,9 +199,8 @@ abstract final class SettingBoxKey {
       webdavPassword = 'webdavPassword',
       webdavDirectory = 'webdavDirectory';
 
-  /// 选图后跳过裁剪、直接上传原图。按场景分开，默认全关（保持上游行为）。
+  /// 选图后跳过裁剪、直接上传原图。默认全关（保持上游行为）。
   static const String skipCropAvatar = 'skipCropAvatar',
-      skipCropDyn = 'skipCropDyn',
       skipCropFavCover = 'skipCropFavCover';
 
   static const String enableSponsorBlock = 'enableSponsorBlock',

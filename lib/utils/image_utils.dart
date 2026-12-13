@@ -310,10 +310,9 @@ abstract final class ImageUtils {
     }
   }
 
-  /// 选图后要不要裁剪。三个场景各自一个开关，默认都走裁剪（上游行为）。
+  /// 选图后要不要裁剪。两个场景各自一个开关，默认都走裁剪（上游行为）。
   static bool needCrop(CropScene scene) => switch (scene) {
     CropScene.avatar => !Pref.skipCropAvatar,
-    CropScene.dynamic => !Pref.skipCropDyn,
     CropScene.favCover => !Pref.skipCropFavCover,
   };
 
@@ -342,5 +341,5 @@ abstract final class ImageUtils {
   }
 }
 
-/// 需要「选图后是否裁剪」这个判断的三个场景。
-enum CropScene { avatar, dynamic, favCover }
+/// 需要「选图后是否裁剪」这个判断的场景。
+enum CropScene { avatar, favCover }

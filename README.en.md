@@ -59,12 +59,11 @@ Writes are serialised through a single Future chain. Concurrent open/write/close
 
 ### 2. Skip cropping after picking an image (optional, per scene)
 
-Settings → Other settings, three independent switches, **all off by default** (upstream behaviour):
+Settings → Other settings, two independent switches, **both off by default** (upstream behaviour):
 
 | Switch | Effect |
 |---|---|
 | Skip crop for avatar | Edit profile → tap avatar uploads the original, no crop screen |
-| Skip crop for dynamics | Hides the crop button on image thumbnails; originals are used as-is |
 | Skip crop for favourite cover | Creating a favourite uploads the picked cover directly |
 
 When enabled:
@@ -74,7 +73,7 @@ When enabled:
 - The original is moved into the app's temp dir before upload — `image_picker` cleans up its own temp files, and reusing the path throws `PathNotFoundException`.
 - GIFs are rejected for avatars, because that endpoint does not accept animated images.
 
-> The three switches are independent. Turning on only the avatar one leaves dynamics and favourites cropping as before.
+> The two switches are independent. Dynamics cropping is left untouched: it is an optional action behind the pencil button, so there is nothing to skip.
 
 <br/>
 

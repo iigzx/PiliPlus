@@ -125,11 +125,28 @@ jobs:
                   name: ${{ inputs.tag }}
                   files: PiliPlus_android_*.apk
 
+            # 每个 ABI 单独一个 artifact。合成一个 zip 会让只想下 arm64 的人
+            # 也得拖 75 MB 全量，上游就是这么分的，照抄。
             - name: 上传
               uses: actions/upload-artifact@v7
               with:
-                  name: Android
-                  path: PiliPlus_android_*.apk
+                  archive: false
+                  name: Android_arm64-v8a
+                  path: PiliPlus_android_*_arm64-v8a.apk
+
+            - name: 上传
+              uses: actions/upload-artifact@v7
+              with:
+                  archive: false
+                  name: Android_armeabi-v7a
+                  path: PiliPlus_android_*_armeabi-v7a.apk
+
+            - name: 上传
+              uses: actions/upload-artifact@v7
+              with:
+                  archive: false
+                  name: Android_x86_64
+                  path: PiliPlus_android_*_x86_64.apk
 
     ios:
         if: ${{ inputs.build_ios }}

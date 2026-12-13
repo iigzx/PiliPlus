@@ -361,9 +361,6 @@ abstract final class Pref {
   static bool get skipCropAvatar =>
       _setting.get(SettingBoxKey.skipCropAvatar, defaultValue: false);
 
-  static bool get skipCropDyn =>
-      _setting.get(SettingBoxKey.skipCropDyn, defaultValue: false);
-
   static bool get skipCropFavCover =>
       _setting.get(SettingBoxKey.skipCropFavCover, defaultValue: false);
 

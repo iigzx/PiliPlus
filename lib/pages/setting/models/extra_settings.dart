@@ -54,13 +54,6 @@ List<SettingsModel> get extraSettings => [
     defaultVal: false,
   ),
   SwitchModel(
-    title: '发动态跳过裁剪',
-    subtitle: '隐藏图片右上角的裁剪按钮，原图直传',
-    leading: const Icon(Icons.photo_library_outlined),
-    setKey: SettingBoxKey.skipCropDyn,
-    defaultVal: false,
-  ),
-  SwitchModel(
     title: '收藏夹封面跳过裁剪',
     subtitle: '选完图直接上传，不弹裁剪页',
     leading: const Icon(Icons.collections_bookmark_outlined),
