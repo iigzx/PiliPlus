@@ -5,6 +5,7 @@ import 'package:PiliPlus/plugin/checkin/checkin_log.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_record.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_registry.dart';
 import 'package:PiliPlus/plugin/checkin/checkin_service.dart';
+import 'package:PiliPlus/utils/share_utils.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:get/get.dart';
@@ -159,6 +160,12 @@ class _CheckinPageState extends State<CheckinPage> {
               if (ctx.mounted) Navigator.of(ctx).pop();
             },
             child: const Text('清空'),
+          ),
+          // 手机上没有 root 也能把日志拿出来：直接走系统分享。
+          // 桌面端 ShareUtils.shareText 会退化成复制到剪贴板。
+          TextButton(
+            onPressed: () => ShareUtils.shareText(text),
+            child: const Text('分享'),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
