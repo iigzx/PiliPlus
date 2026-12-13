@@ -142,5 +142,29 @@ lib/pages/checkin/view.dart 设置 / 状态页
   `SESSDATA` / `bili_jct` / `DedeUserID` / `buvid3` / `buvid4` / `b_nut` 复制到
   `.biligame.com` 域，再用 `user/myinfo` 探针确认登录态，之后才是签到与任务。
   接口全改 POST（官方 `@POST`），域名改用官方的 `line3`，referer 用 `www.biligame.com`。
-- **仍需真实账号实跑确认**：镜像后的 cookie 能否被 biligame 侧接受（代码上两域值相同，
-  但未逐字节验证）；任务领奖若触发极验风控会返回 `-352/-412`，此时按业务拒绝记录。
+
+### Biu 币实测结果（2026-12-13）
+
+签到**已打通**：
+
+```
+BiuCoin/543836267 mirror cookies -> true
+BiuCoin/543836267 myinfo -> code=0 mid=543836267
+BiuCoin/543836267 biuSignInfo -> code=0
+BiuCoin/543836267 biuSign -> 0 success
+BiuCoin/543836267 done: 签到 +50（第 12 天）
+```
+
+按 v2 契约（`DELIVERY-BiuCoin-v2-task-reward.md`）修正的四处：
+
+| 项 | 之前 | 现在 |
+|---|---|---|
+| `status` 语义 | 非 0 即领 | 只领 `status==1`（0=待完成 1=待领取 2=已领取） |
+| 参数位置 | `task/get/reward` 的 task_id 放 body | 全在 query，body 空（无 `@Body`/`@FormUrlEncoded`） |
+| 风控码 | `-352/-412` | 改为 `-1017`（全树 8 处；`-352/-412` 出现 0 次） |
+| 公共参数 | 只带 `sdk_type` | 补 `cur_host/client/request_id/buvid`（官方拦截器必带） |
+
+另外 `currency/balance` 实测**必须带 `csrf_token`**（只带 `type=1` 会回 `-400`），已修。
+
+`task/list` 当前返回 `code=0` 但 `groups=0 items=0`——要么当日无任务，要么 `data` 为 null。
+日志现在会打印 `data=null` 还是 `Map`，据此可判定。若持续为空，属服务端当日无任务，不是故障。
