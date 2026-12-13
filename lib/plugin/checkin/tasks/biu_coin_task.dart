@@ -71,6 +71,12 @@ class BiuCoinTask extends CheckinTask {
     if (info['code'] == -101) {
       return skip('biligame 登录态失效，请重新登录 B 站账号');
     }
+    if (info['code'] == -707) {
+      // 「功能还未开放，敬请期待~」：该账号没开 Biu 币功能（普通账号常见），
+      // 不是故障，不该拖累 allOk。
+      CheckinLog.i(tag, 'biu not available for this account (-707)');
+      return skip('该账号未开通 Biu 币功能');
+    }
     if (info['code'] != 0) {
       CheckinLog.w(
         tag,
@@ -116,6 +122,11 @@ class BiuCoinTask extends CheckinTask {
       final tl = await CheckinHttp.biuTaskList(account);
       final groups =
           ((tl['data'] as Map?)?['task_group_list'] as List?) ?? const [];
+      CheckinLog.i(
+        tag,
+        'taskList -> code=${tl['code']} groups=${groups.length} '
+            'items=${groups.fold<int>(0, (n, g) => n + ((g is Map && g['task_list'] is List) ? (g['task_list'] as List).length : 0))}',
+      );
       var claimed = 0;
       var rewardDenied = 0;
       for (final g in groups) {
@@ -123,8 +134,13 @@ class BiuCoinTask extends CheckinTask {
         final tasks = g['task_list'] as List? ?? const [];
         for (final t in tasks) {
           if (t is! Map) continue;
-          if (t['status'] == 0) continue; // 未完成，领了会被拒
           final id = t['task_id'];
+          CheckinLog.i(
+            tag,
+            'task id=$id status=${t['status']} '
+                'title=${t['task_name'] ?? t['title'] ?? t['name'] ?? '-'}',
+          );
+          if (t['status'] == 0) continue; // 未完成，领了会被拒
           if (id == null) continue;
           try {
             final j = await CheckinHttp.biuTaskReward(account, '$id');
@@ -160,9 +176,10 @@ class BiuCoinTask extends CheckinTask {
     try {
       final b = await CheckinHttp.biuBalance(account);
       final balance = (b['data'] as Map?)?['balance'];
+      CheckinLog.i(tag, 'balance -> code=${b['code']} value=$balance');
       if (balance != null) notes.add('余额 $balance');
-    } on CheckinHttpError {
-      // 余额非关键，忽略
+    } on CheckinHttpError catch (e) {
+      CheckinLog.w(tag, 'balance failed: ${e.message}');
     }
 
     if (gained > 0) notes.add('本次 +$gained');
