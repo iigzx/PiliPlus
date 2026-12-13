@@ -1,14 +1,6 @@
 name: Build
 
 on:
-    # pull_request:
-    #     types:
-    #         - opened
-    #         - synchronize
-    #         - reopened
-    #         - ready_for_review
-    #     paths-ignore:
-    #         - "**.md"
     workflow_dispatch:
         inputs:
             build_android:
@@ -42,14 +34,14 @@ on:
                 type: boolean
 
             tag:
-                description: "tag"
+                description: "tag（留空则只出 artifact，不创建 Release）"
                 required: false
                 default: ""
                 type: string
 
 jobs:
     android:
-        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_android == 'true' }}
+        if: ${{ inputs.build_android }}
         name: Release Android
         runs-on: ubuntu-latest
         permissions: write-all
@@ -82,52 +74,40 @@ jobs:
               shell: pwsh
               run: lib/scripts/patch.ps1 android
 
+            # 签名：secret 名固定为 KEYSTORE_BASE64 / KEYSTORE_PASSWORD /
+            # KEY_ALIAS / KEY_PASSWORD。缺任何一个都直接失败，不再静默退化成 debug 签名。
             - name: Write key
-              if: github.event_name == 'workflow_dispatch'
               env:
                   KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
                   KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
                   ALIAS_VAL: ${{ secrets.KEY_ALIAS }}
                   KEY_PASS: ${{ secrets.KEY_PASSWORD }}
               run: |
-                  if [ -n "$KEYSTORE_B64" ]; then
-                    echo "$KEYSTORE_B64" | base64 --decode > android/app/key.jks
-                    echo storeFile='key.jks' >> android/key.properties
-                    echo storePassword="$KEYSTORE_PASS" >> android/key.properties
-                    echo keyAlias="$ALIAS_VAL" >> android/key.properties
-                    echo keyPassword="$KEY_PASS" >> android/key.properties
-                    echo "keystore written: $(stat -c%s android/app/key.jks) bytes, alias=$ALIAS_VAL"
-                  else
-                    echo "::warning::keystore secret missing -> APK 将使用 debug 签名，无法覆盖安装官方版"
-                  fi
+                  set -euo pipefail
+                  for v in KEYSTORE_B64 KEYSTORE_PASS ALIAS_VAL KEY_PASS; do
+                    [ -n "${!v}" ] || { echo "::error::secret $v 未配置，无法签名"; exit 1; }
+                  done
+                  printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/key.jks
+                  {
+                    echo "storeFile=key.jks"
+                    echo "storePassword=$KEYSTORE_PASS"
+                    echo "keyAlias=$ALIAS_VAL"
+                    echo "keyPassword=$KEY_PASS"
+                  } > android/key.properties
+                  echo "keystore written: $(stat -c%s android/app/key.jks) bytes, alias=$ALIAS_VAL"
 
             - name: Verify signing config
-              if: github.event_name == 'workflow_dispatch'
               run: |
-                  if [ -f android/key.properties ]; then
-                    echo "=== key.properties (password masked) ==="
-                    sed -E 's/(storePassword|keyPassword)=.*/\1=***/' android/key.properties
-                    echo "=== keystore fingerprint ==="
-                    keytool -list -v -keystore android/app/key.jks \
-                      -storepass "$(grep storePassword android/key.properties | cut -d= -f2)" 2>/dev/null \
-                      | grep -E 'Alias name|Valid from|SHA1:|SHA256:' | head -6
-                  else
-                    echo "::warning::android/key.properties 不存在，本次构建为 debug 签名"
-                  fi
+                  keytool -list -v -keystore android/app/key.jks \
+                    -storepass "$(grep storePassword android/key.properties | cut -d= -f2)" \
+                    2>/dev/null | grep -E 'Alias name|SHA256:' | head -2
 
             - name: Set and Extract version
-              if: ${{ github.event_name == 'workflow_dispatch' }}
               shell: pwsh
               run: lib/scripts/build.ps1 android
 
             - name: Flutter Build Release Apk
-              if: ${{ github.event_name == 'workflow_dispatch' }}
               run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
-
-            - name: Flutter Build Dev Apk
-              if: ${{ github.event_name == 'pull_request' }}
-              run: |
-                  flutter build apk --release --split-per-abi --android-project-arg dev=1 --no-pub
 
             - name: Rename
               run: |
@@ -138,58 +118,44 @@ jobs:
               shell: bash
 
             - name: Release
-              if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '' }}
+              if: inputs.tag != ''
               uses: softprops/action-gh-release@v3
               with:
-                  tag_name: ${{ github.event.inputs.tag }}
-                  name: ${{ github.event.inputs.tag }}
+                  tag_name: ${{ inputs.tag }}
+                  name: ${{ inputs.tag }}
                   files: PiliPlus_android_*.apk
 
             - name: 上传
               uses: actions/upload-artifact@v7
               with:
                   archive: false
-                  name: Android_arm64-v8a
-                  path: PiliPlus_android_*_arm64-v8a.apk
-
-            - name: 上传
-              uses: actions/upload-artifact@v7
-              with:
-                  archive: false
-                  name: Android_armeabi-v7a
-                  path: PiliPlus_android_*_armeabi-v7a.apk
-
-            - name: 上传
-              uses: actions/upload-artifact@v7
-              with:
-                  archive: false
-                  name: Android_x86_64
-                  path: PiliPlus_android_*_x86_64.apk
+                  name: Android
+                  path: PiliPlus_android_*.apk
 
     ios:
-        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_ios == 'true' }}
+        if: ${{ inputs.build_ios }}
         uses: ./.github/workflows/ios.yml
         permissions: write-all
         with:
-            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
+            tag: ${{ inputs.tag }}
 
     mac:
-        if: ${{ github.event.inputs.build_mac == 'true' }}
+        if: ${{ inputs.build_mac }}
         uses: ./.github/workflows/mac.yml
         permissions: write-all
         with:
-            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
+            tag: ${{ inputs.tag }}
 
     win_x64:
-        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_win_x64 == 'true' }}
+        if: ${{ inputs.build_win_x64 }}
         uses: ./.github/workflows/win_x64.yml
         permissions: write-all
         with:
-            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
+            tag: ${{ inputs.tag }}
 
     linux_x64:
-        if: ${{ github.event.inputs.build_linux_x64 == 'true' }}
+        if: ${{ inputs.build_linux_x64 }}
         uses: ./.github/workflows/linux_x64.yml
         permissions: write-all
         with:
-            tag: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
+            tag: ${{ inputs.tag }}
