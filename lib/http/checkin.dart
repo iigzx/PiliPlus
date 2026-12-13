@@ -327,13 +327,20 @@ abstract final class CheckinHttp {
   /// 客户端必带的公共参数（`BiligameRequestInterceptor#commonParam`）。
   /// 逆向确认：只带 `sdk_type` 也能 code=0，但缺 `cur_host/client/request_id/buvid`
   /// 时服务端上下文不完整，出现过 `data=null`；跟着客户端补齐更稳。
-  static Map<String, String> _biuCommon() => {
-    'sdk_type': '1',
-    'cur_host': 'app',
-    'client': 'android',
-    'request_id': const UuidV4().generate(),
-    'buvid': Pref.buvid,
-  };
+  static Map<String, String> _biuCommon(Account account) {
+    final ak = account.accessKey;
+    return {
+      'sdk_type': '1',
+      'cur_host': 'app',
+      'client': 'android',
+      'request_id': const UuidV4().generate(),
+      'buvid': Pref.buvid,
+      // 官方拦截器还会带 uid 与 access_key（有就带）。task/list 返回 data=null
+      // 时这两个是最后可能缺失的上下文，补上排除掉。
+      'uid': '${account.mid}',
+      if (ak != null && ak.isNotEmpty) 'access_key': ak,
+    };
+  }
 
   /// 所有业务接口都是 POST，**每个 POST 的 body 都带 `csrf_token`**。
   ///
@@ -349,7 +356,7 @@ abstract final class CheckinHttp {
     Map<String, String> query = const {},
     bool csrfInBody = true,
   }) => _call(() {
-    final q = <String, String>{..._biuCommon(), ...query};
+    final q = <String, String>{..._biuCommon(account), ...query};
     final uri = Uri.parse('$_biuUser/$path').replace(queryParameters: q);
     return Request().post(
       uri.toString(),
