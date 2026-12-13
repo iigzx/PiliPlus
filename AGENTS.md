@@ -47,6 +47,8 @@ git push git@github.com:iigzx/PiliPlus.git main
 - 2026-12-13: 选图跳过裁剪做了两个开关（头像、收藏夹封面），默认全关。动态发布的裁剪是用户主动点铅笔按钮的可选操作，不需要跳过，已确认删除。
 - 2026-12-13: CI 签名 secret 名踩了 4 次坑（一直靠猜上游用什么）。固定四个：`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。涉及外部配置时第一步就问清楚，不要猜。
 - 2026-12-13: 上游 bug 两个：① 子 workflow 用 `github.event.inputs.tag` 判断，但 `workflow_call` 调用时该值为空，导致 ios/mac/linux/win 的产物永远挂不上 Release（应为 `inputs.tag`）② rpm 打包 `find -exec mv` 按字母序先搬走 debuginfo 包，发布出去的是 11 KB 空壳。
+- 2026-12-13: 首页推荐流又加了两项：**HD 平板渠道** + **可配置 `fresh_type`**。硬结论：① `fresh_type` 对 Web 端影响极大（交替采样各 269 条，`1` 中位 395s vs `4` 中位 130s，差 3 倍），对 App 端在噪声内；上游把 Web 端写死成 4，所以「Web 推短视频」是参数不是特性。② HD 单页固定 20 条，`ps`/`column`/`flush` 全改不动。③ 两个账号的渠道排序互相矛盾（大会员 App≫Web，普通 Web>App），说明账号画像权重高于渠道，别用单账号下结论。
+- 2026-12-13: **做 A/B 必须交替采样，不能分块**。这个接口每次返回全新内容（同渠道连续两次 id 交集 0 条），且单次噪声极大。分块采样（A 打 12 次再 B 打 12 次）会得出「App 端 fresh_type 有强效果」的假结论，改成交替后差异消失。
 - 2026-12-13: 未验证项：Biu 币任务领奖（`task/get/reward`）逻辑已写但从未真实触发，服务端一直 `task/list` 返回 `data=null`（当日无任务）。等有任务时日志会出现 `status=1`。
 
 ## 详细文档
