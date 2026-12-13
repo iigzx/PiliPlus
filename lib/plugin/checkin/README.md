@@ -166,5 +166,19 @@ BiuCoin/543836267 done: 签到 +50（第 12 天）
 
 另外 `currency/balance` 实测**必须带 `csrf_token`**（只带 `type=1` 会回 `-400`），已修。
 
-`task/list` 当前返回 `code=0` 但 `groups=0 items=0`——要么当日无任务，要么 `data` 为 null。
-日志现在会打印 `data=null` 还是 `Map`，据此可判定。若持续为空，属服务端当日无任务，不是故障。
+**关键修正（2026-12-13 实测）**：`csrf_token` 不是"只有签到类接口才带"，而是
+**每一个 POST 都要带**。证据是同一份 cookie 下：
+
+```
+biuSignInfo -> code=0        （带 csrf）
+balance     -> code=0        （补了 csrf 后）
+taskList    -> code=-101     （当时没带 csrf）
+```
+
+v1 报告 §2.1 引的 H5 axios 拦截器原文就是无条件注入：
+`"post" == n && (s.csrf_token = BILI_JCT)`。v2 报告只看了 Retrofit 注解
+（`@Query` 无 `@Body`）就判定"body 空"，漏了拦截器这一层。
+`_refs/task-biu/` 里所有实测脚本（`t3_full.py`、`t9_tasklist.py`）也都是每个 POST 都带。
+所以 `_biuPost` 的 `csrfInBody` 默认改为 `true`。
+
+业务参数（`task_id` / `type`）仍按官方 `@Query` 放 query，body 只放 csrf_token。
