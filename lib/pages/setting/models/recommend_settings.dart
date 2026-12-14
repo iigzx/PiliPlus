@@ -201,10 +201,18 @@ Future<void> _showFreshTypeDialog(
       value: Pref.rcmdFreshType,
       values: RcmdFreshType.values.map((e) => (e, e.label)).toList(),
       subtitleBuilder: (context, index, type) => switch (type) {
-        RcmdFreshType.upstream => const Text('不做干预，和官方客户端行为相同'),
-        RcmdFreshType.loadMore => const Text('更多 3 分钟以内的内容'),
-        RcmdFreshType.refresh => const Text('更多 20 分钟以上的内容'),
-        RcmdFreshType.firstEnter => const Text('和官方网页版首屏一致'),
+        RcmdFreshType.upstream => const Text(
+          'fresh_type 按官方默认（Web 端 4 / 桌面端首屏 0 / App 端不带）',
+        ),
+        RcmdFreshType.loadMore => const Text(
+          'fresh_type=4，更多 3 分钟以内的内容',
+        ),
+        RcmdFreshType.refresh => const Text(
+          'fresh_type=1，更多 20 分钟以上的内容',
+        ),
+        RcmdFreshType.firstEnter => const Text(
+          'fresh_type=0，和官方网页版首屏一致',
+        ),
       },
     ),
   );
