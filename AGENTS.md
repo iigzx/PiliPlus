@@ -8,7 +8,7 @@
 - 状态: `active`
 - 语言/平台: Dart / Flutter（Android、iOS、Windows、Linux、macOS）
 - 产物: GitHub Release，11 个资产（android ×3、ios ×1、linux ×4、macos ×1、windows ×2）
-- 当前版本: `2.3.0+1`（`pubspec.yaml` 的 `version`）
+- 当前版本: `2.2.2+1`（`pubspec.yaml` 的 `version`，与上游 tag 对齐）
 
 ## 命令
 
