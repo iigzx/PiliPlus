@@ -63,8 +63,8 @@ abstract final class VideoHttp {
     bool desktop = false,
     RcmdFreshType? freshType,
   }) async {
-    // 用户没指定就用上游默认值（首屏和翻页都是 4）
-    final ft = freshType ?? RcmdFreshType.loadMore;
+    // 默认跟随上游：Web 端恒 4、桌面端首屏 0 / 翻页 4
+    final ft = freshType ?? RcmdFreshType.upstream;
     final Map<String, Object> params;
     if (desktop) {
       params = <String, Object>{
@@ -73,7 +73,9 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         // 0 初次进入、3 下拉刷新、4 加载更多
-        'fresh_type': freshIdx == 0 ? ft.firstPageCode : ft.nextPageCode,
+        'fresh_type': freshIdx == 0
+            ? ft.firstPageCode(desktop: true)
+            : ft.nextPageCode,
         'x_num': 3,
         'y_num': 4,
         'pc_wx_install': 0,
@@ -87,7 +89,9 @@ abstract final class VideoHttp {
         'ps': ps,
         'fresh_idx': freshIdx,
         'brush': freshIdx,
-        'fresh_type': freshIdx == 0 ? ft.firstPageCode : ft.nextPageCode,
+        'fresh_type': freshIdx == 0
+            ? ft.firstPageCode(desktop: false)
+            : ft.nextPageCode,
       };
     }
     final res = await Request().get(
@@ -239,10 +243,10 @@ abstract final class VideoHttp {
       'splash_id': '',
       'voice_balance': 0,
     });
+    // App 端上游本来不发 fresh_type；只有用户显式选了值才带
     if (freshType != null) {
-      params['fresh_type'] = freshIdx == 0
-          ? freshType.firstPageCode
-          : freshType.nextPageCode;
+      final code = freshType.appCode(firstPage: freshIdx == 0);
+      if (code != null) params['fresh_type'] = code;
     }
     final res = await Request().get(
       Api.recommendListApp,
