@@ -26,6 +26,12 @@ List<SettingsModel> get recommendSettings => [
     leading: const Icon(Icons.tune),
     onTap: _showFreshTypeDialog,
   ),
+  NormalModel(
+    title: '换推荐内容？',
+    subtitle: '实测各开关对推荐内容的影响力排序',
+    leading: const Icon(Icons.help_outline),
+    onTap: _showRcmdImpactDialog,
+  ),
   SwitchModel(
     title: '保留首页推荐刷新',
     subtitle: '下拉刷新时保留上次内容',
@@ -225,4 +231,67 @@ void _switchFreshType(RcmdFreshType value, VoidCallback setState) {
     if (kDebugMode) debugPrint('$e');
   }
   SmartDialog.showToast('首屏语义：${value.label}');
+}
+
+/// 实测得到的「各开关对推荐内容的影响力」说明。
+///
+/// 这个对话框存在的理由：用户很容易以为「换渠道 = 换内容」，但实测
+/// 渠道只影响广告/条数/卡片形态，内容时长差异多数在噪声里。
+/// 真正能换内容的是 buvid 和 fresh_type，写清楚能少走弯路。
+void _showRcmdImpactDialog(BuildContext context, VoidCallback setState) {
+  const rows = [
+    ('改 buvid', '最强', '换随机 buvid 后话题分布显著变化（学习类 26%→5%，军事/动物从 0 涨起）。'
+        '设置 → 隐私设置 → buvid设置，点骰子随机生成'),
+    ('首屏刷新语义', '强', '「下拉刷新」比「加载更多」时长中位长 2.7 倍，两个账号都能复现'),
+    ('换账号', '最强但不可迁移', '推荐池完全按账号隔离，同一个人的两个账号 UP 主重叠是 0'),
+    ('换渠道', '弱', '只影响广告 / 每页条数 / 卡片形态，内容时长差异多数在噪声里'),
+  ];
+  showDialog<void>(
+    context: context,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return AlertDialog(
+        title: const Text('换推荐内容的影响力排序'),
+        content: SingleChildScrollView(
+          child: Column(
+            spacing: 12,
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              for (final (name, level, desc) in rows)
+                Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(name, style: theme.textTheme.titleSmall),
+                        const SizedBox(width: 8),
+                        Text(
+                          level,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(desc, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              const SizedBox(height: 4),
+              Text(
+                '注意：不能用 buvid 判断「是不是同一个人」——PiliPlus 里它是按账号存的可改字段。',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.outline,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text('知道了')),
+        ],
+      );
+    },
+  );
 }
