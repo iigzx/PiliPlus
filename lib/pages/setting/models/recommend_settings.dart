@@ -201,19 +201,10 @@ Future<void> _showFreshTypeDialog(
       value: Pref.rcmdFreshType,
       values: RcmdFreshType.values.map((e) => (e, e.label)).toList(),
       subtitleBuilder: (context, index, type) => switch (type) {
-        RcmdFreshType.upstream => const Text(
-          '不做任何干预：Web 端首屏用 4、桌面端首屏用 0、App 端不带该参数。'
-          '选它等于关掉本功能',
-        ),
-        RcmdFreshType.loadMore => const Text(
-          '服务端偏向短内容（实测时长中位 130s，<3 分钟占 57%）',
-        ),
-        RcmdFreshType.refresh => const Text(
-          '服务端给的内容明显更长（实测中位 395s，>20 分钟占 16%）',
-        ),
-        RcmdFreshType.firstEnter => const Text(
-          '官方网页版首屏用的值，时长分布居中（实测中位 270s）',
-        ),
+        RcmdFreshType.upstream => const Text('不做干预，和官方客户端行为相同'),
+        RcmdFreshType.loadMore => const Text('更多 3 分钟以内的内容'),
+        RcmdFreshType.refresh => const Text('更多 20 分钟以上的内容'),
+        RcmdFreshType.firstEnter => const Text('和官方网页版首屏一致'),
       },
     ),
   );
@@ -247,12 +238,12 @@ void _showRcmdImpactDialog(BuildContext context, VoidCallback setState) {
     (
       '改 buvid',
       '最强',
-      '换随机 buvid 后话题分布显著变化（学习类 26%→5%，军事/动物从 0 涨起）。'
+      '换随机 buvid 后推荐内容明显不同（原来的学习类变少，军事/动物类变多）。'
           '设置 → 隐私设置 → buvid设置，点骰子随机生成',
     ),
-    ('首屏刷新语义', '强', '「下拉刷新」比「加载更多」时长中位长 2.7 倍，两个账号都能复现'),
-    ('换账号', '最强但不可迁移', '推荐池完全按账号隔离，同一个人的两个账号 UP 主重叠是 0'),
-    ('换渠道', '弱', '只影响广告 / 每页条数 / 卡片形态，内容时长差异多数在噪声里'),
+    ('首屏刷新语义', '强', '「偏长视频」比「偏短视频」的内容时长约长 2.7 倍'),
+    ('换账号', '最强但不可迁移', '推荐池完全按账号隔离，同一个人的两个账号推的内容几乎不重合'),
+    ('换渠道', '弱', '只影响广告 / 每页条数 / 卡片形态，内容长短基本不变'),
   ];
   showDialog<void>(
     context: context,
