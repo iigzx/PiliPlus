@@ -37,6 +37,14 @@ git push git@github.com:iigzx/PiliPlus.git main
 - NEVER: 为「精简」合并功能性重复代码。`build.yml` 里三个 Android 上传步骤看着重复，实际是三个不同 ABI，合并后必须下 75 MB 全量。
 - NEVER: 在 CI 里静默吞掉签名 secret 缺失，必须 `::error::` 硬失败。
 - NEVER: 用 `archive: false` 传多个文件（`upload-artifact` 只允许单文件）。
+- 注意: **fork 仓库的 Actions 会被 GitHub 自动禁用**（长时间不跑就关）。触发时报
+  `422 Actions has been disabled for this repository`，`repos/.../actions/permissions`
+  却仍返回 `enabled: true`，很容易误判。解法：去浏览器仓库的 Actions 页面点一下启用，
+  然后再 dispatch。另外 `api.github.com` 被 Watt Toolkit 劫持到 127.0.0.1 时 `curl` 会返回 000，
+  但 `gh` 走自己的通道仍可用，别被 curl 的失败误导。
+- 注意: **macOS runner 排队极易超 15 分钟被取消**（日志原话 "capacity constraints"）。
+  症状是 job `conclusion=cancelled` 且 `steps=[]`（一步都没跑）。这不是代码问题，
+  重跑时把其它平台关掉（`build_android=false` 等）只跑 iOS/mac 即可提高成功率。
 - MUST: 渠道化的 app 请求，`mobi_app` / `app-key` 头 / 签名 appkey 三者必须同一渠道（走 `Options.extra` 的 `appkey`/`appsec` 覆盖，不要全局改 `Constants.appKey`）。
 
 ## 笔记
