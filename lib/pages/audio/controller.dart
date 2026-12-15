@@ -371,14 +371,14 @@ class AudioController extends GetxController
 
   Future<void> _onOpenMedia(
     String url, {
-    String? ua,
+    String ua = AppIdentity.userAgent,
     String? referer,
     http_model.Volume? volume,
   }) async {
     await _initPlayerIfNeeded();
     if (player == null) return;
     player!.setMediaHeader(
-      userAgent: ua ?? AppIdentity.userAgent,
+      userAgent: ua,
       // mpv cannot clear referer option
       headers: {'Referer': ?referer},
     );
