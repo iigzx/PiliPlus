@@ -200,10 +200,10 @@ abstract final class LiveHttp {
   }) async {
     final params = {
       'access_key': ?recommend.accessKey,
-      'channel': 'master',
+      'channel': recommend.appChannelName,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'device_name': 'android',
@@ -219,7 +219,7 @@ abstract final class LiveHttp {
       if (recommend.isLogin) 'relation_page': 1,
       's_locale': 'zh_CN',
       'scale': 2,
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -233,7 +233,7 @@ abstract final class LiveHttp {
           'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'app-key': 'android',
-          'User-Agent': Constants.userAgentApp,
+          'User-Agent': recommend.appUserAgent,
           'x-bili-trace-id': Constants.traceId,
           'x-bili-aurora-eid': '',
           'x-bili-aurora-zone': '',
@@ -274,11 +274,11 @@ abstract final class LiveHttp {
     final params = {
       'access_key': ?recommend.accessKey,
       'actionKey': 'appkey',
-      'channel': 'master',
+      'channel': recommend.appChannelName,
       'area_id': ?areaId,
       'parent_area_id': ?parentAreaId,
-      'build': 8430300,
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'device_name': 'android',
@@ -297,7 +297,7 @@ abstract final class LiveHttp {
       'tag_version': 1,
       's_locale': 'zh_CN',
       'scale': 2,
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -311,7 +311,7 @@ abstract final class LiveHttp {
           'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'app-key': 'android',
-          'User-Agent': Constants.userAgentApp,
+          'User-Agent': recommend.appUserAgent,
           'x-bili-trace-id': Constants.traceId,
           'x-bili-aurora-eid': '',
           'x-bili-aurora-zone': '',
@@ -330,16 +330,16 @@ abstract final class LiveHttp {
     final params = {
       'access_key': ?recommend.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'channel': 'master',
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'channel': recommend.appChannelName,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'disable_rcmd': 0,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -361,16 +361,16 @@ abstract final class LiveHttp {
     final params = {
       'access_key': ?Accounts.main.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'channel': 'master',
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'channel': recommend.appChannelName,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'disable_rcmd': 0,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -397,16 +397,16 @@ abstract final class LiveHttp {
       'tags': ids,
       'access_key': Accounts.main.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'channel': 'master',
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'channel': recommend.appChannelName,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'disable_rcmd': 0,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
     };
     AppSign.appSign(data);
     final res = await Request().post(
@@ -428,9 +428,9 @@ abstract final class LiveHttp {
     final params = {
       'access_key': ?recommend.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'channel': 'master',
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'channel': recommend.appChannelName,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'disable_rcmd': 0,
@@ -440,7 +440,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -464,9 +464,9 @@ abstract final class LiveHttp {
     final params = {
       'access_key': ?recommend.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'channel': 'master',
-      'version': '8.43.0',
+      'build': recommend.appBuildInt,
+      'channel': recommend.appChannelName,
+      'version': recommend.appVersion,
       'c_locale': 'zh_CN',
       'device': 'android',
       'page': page,
@@ -476,7 +476,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': recommend.appStatistics,
       'type': type.name,
     };
     AppSign.appSign(params);
@@ -771,16 +771,16 @@ abstract final class LiveHttp {
     final params = {
       'access_key': ?recommend.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
-      'channel': 'master',
+      'build': recommend.appBuildInt,
+      'channel': recommend.appChannelName,
       'c_locale': 'zh_CN',
       'device': 'android',
       'disable_rcmd': 0,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
-      'version': '8.43.0',
+      'statistics': recommend.appStatistics,
+      'version': recommend.appVersion,
       'id': id,
       'id_type': type,
       'room_id': roomId,

@@ -580,14 +580,14 @@ abstract final class FavHttp {
     required int mid,
   }) async {
     final params = {
-      'build': 8430300,
-      'version': '8.43.0',
+      'build': Accounts.main.appBuildInt,
+      'version': Accounts.main.appVersion,
       'c_locale': 'zh_CN',
-      'channel': 'master',
+      'channel': Accounts.main.appChannelName,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': Accounts.main.appStatistics,
       'up_mid': mid,
     };
     final res = await Request().get(
@@ -596,7 +596,7 @@ abstract final class FavHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': Constants.userAgentApp,
+          'user-agent': Accounts.main.appUserAgent,
         },
       ),
     );

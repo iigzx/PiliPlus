@@ -166,6 +166,7 @@ abstract final class VideoHttp {
     RcmdSource channel = RcmdSource.app,
     RcmdFreshType? freshType,
   }) async {
+    final account = Accounts.get(.recommend);
     // 渠道身份：参数表 + 请求头 + 签名用的 appkey/appsec 必须同源
     final (
       Map<String, Object> channelParams,
@@ -205,15 +206,16 @@ abstract final class VideoHttp {
       ),
       _ => (
         <String, Object>{
-          'build': 8430300,
+          // 版本 / UA / statistics 跟该账号的 appBuild / appChannel 走
+          'build': account.appBuildInt,
           'c_locale': 'zh_CN',
           'mobi_app': 'android',
           's_locale': 'zh_CN',
-          'statistics': Constants.statisticsApp,
+          'statistics': account.appStatistics,
         },
         <String, String>{
           'app-key': 'android',
-          'User-Agent': Constants.userAgentApp,
+          'User-Agent': account.appUserAgent,
         },
         Constants.appKeyAndroid,
         Constants.appSecAndroid,
@@ -221,7 +223,7 @@ abstract final class VideoHttp {
     };
     final params = <String, Object>{...channelParams};
     params.addAll({
-      'channel': 'master',
+      'channel': channel == RcmdSource.app ? account.appChannelName : 'master',
       'column': 2,
       'device': 'phone',
       'device_name': 'android',
@@ -244,12 +246,6 @@ abstract final class VideoHttp {
       'splash_id': '',
       'voice_balance': 0,
     });
-    final account = Accounts.get(.recommend);
-    // build / channel 可自定义（设置里留空则用渠道预设）
-    final customBuild = int.tryParse(account.appBuild.trim());
-    if (customBuild != null) params['build'] = customBuild;
-    final customChannel = account.appChannel.trim();
-    if (customChannel.isNotEmpty) params['channel'] = customChannel;
     // App 端上游本来不发 fresh_type；只有用户显式选了值才带
     if (freshType != null) {
       final code = freshType.appCode(firstPage: freshIdx == 0);

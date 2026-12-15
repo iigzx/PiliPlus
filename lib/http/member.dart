@@ -66,16 +66,16 @@ abstract final class MemberHttp {
     required int page,
   }) async {
     final params = {
-      'build': 8430300,
-      'channel': 'master',
-      'version': '8.43.0',
+      'build': Accounts.main.appBuildInt,
+      'channel': Accounts.main.appChannelName,
+      'version': Accounts.main.appVersion,
       'c_locale': 'zh_CN',
       'mobi_app': 'android',
       'platform': 'android',
       'pn': page,
       'ps': 10,
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': Accounts.main.appStatistics,
       'vmid': mid,
     };
     final res = await Request().get(
@@ -84,7 +84,7 @@ abstract final class MemberHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': Constants.userAgentApp,
+          'user-agent': Accounts.main.appUserAgent,
         },
       ),
     );
@@ -130,10 +130,10 @@ abstract final class MemberHttp {
   }) async {
     final params = {
       'aid': ?aid,
-      'build': 8430300,
-      'version': '8.43.0',
+      'build': Accounts.main.appBuildInt,
+      'version': Accounts.main.appVersion,
       'c_locale': 'zh_CN',
-      'channel': 'master',
+      'channel': Accounts.main.appChannelName,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
@@ -146,7 +146,7 @@ abstract final class MemberHttp {
       'order': ?order?.name,
       'sort': ?sort?.name,
       'include_cursor': ?includeCursor,
-      'statistics': Constants.statisticsApp,
+      'statistics': Accounts.main.appStatistics,
       'vmid': mid,
     };
     final res = await Request().get(
@@ -155,7 +155,7 @@ abstract final class MemberHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': Constants.userAgentApp,
+          'user-agent': Accounts.main.appUserAgent,
         },
       ),
     );
@@ -223,14 +223,14 @@ abstract final class MemberHttp {
   //     'cid': cid,
   //     'contain': contain,
   //     'index': index,
-  //     'build': 8430300,
-  //     'version': '8.43.0',
+  //     'build': Accounts.main.appBuildInt,
+  //     'version': Accounts.main.appVersion,
   //     'c_locale': 'zh_CN',
-  //     'channel': 'master',
+  //     'channel': Accounts.main.appChannelName,
   //     'mobi_app': 'android',
   //     'platform': 'android',
   //     's_locale': 'zh_CN',
-  //     'statistics': Constants.statisticsApp,
+  //     'statistics': Accounts.main.appStatistics,
   //     'vmid': mid,
   //   };
   //   final res = await Request().get(
@@ -239,7 +239,7 @@ abstract final class MemberHttp {
   //     options: Options(
   //       headers: {
   //         'bili-http-engine': 'cronet',
-  //         'user-agent': Constants.userAgentApp,
+  //         'user-agent': Accounts.main.appUserAgent,
   //       },
   //     ),
   //   );
@@ -255,15 +255,15 @@ abstract final class MemberHttp {
     dynamic fromViewAid,
   }) async {
     final params = {
-      'build': 8430300,
-      'version': '8.43.0',
+      'build': Accounts.main.appBuildInt,
+      'version': Accounts.main.appVersion,
       'c_locale': 'zh_CN',
-      'channel': 'master',
+      'channel': Accounts.main.appChannelName,
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
       'from_view_aid': ?fromViewAid,
-      'statistics': Constants.statisticsApp,
+      'statistics': Accounts.main.appStatistics,
       'vmid': mid,
     };
     final res = await Request().get(
@@ -272,7 +272,7 @@ abstract final class MemberHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': Constants.userAgentApp,
+          'user-agent': Accounts.main.appUserAgent,
         },
       ),
     );
@@ -810,10 +810,10 @@ abstract final class MemberHttp {
     final params = {
       'access_key': ?Accounts.main.accessKey,
       'actionKey': 'appkey',
-      'build': 8430300,
+      'build': Accounts.main.appBuildInt,
       'mVersion': 309,
-      'mallVersion': 8430300,
-      'statistics': Constants.statisticsApp,
+      'mallVersion': Accounts.main.appBuildInt,
+      'statistics': Accounts.main.appStatistics,
     };
     AppSign.appSign(params);
     final res = await Request().post(

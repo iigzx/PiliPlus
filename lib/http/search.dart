@@ -1,5 +1,6 @@
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/search/search_type.dart';
@@ -223,9 +224,9 @@ abstract final class SearchHttp {
     final res = await Request().get(
       Api.searchRecommend,
       queryParameters: {
-        'build': 8430300,
-        'channel': 'master',
-        'version': '8.43.0',
+        'build': Accounts.get(.recommend).appBuildInt,
+        'channel': Accounts.get(.recommend).appChannelName,
+        'version': Accounts.get(.recommend).appVersion,
         'c_locale': 'zh_CN',
         'mobi_app': 'android',
         'platform': 'android',

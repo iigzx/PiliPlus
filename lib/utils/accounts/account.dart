@@ -90,6 +90,41 @@ sealed class Account {
     );
   }
 
+  // ---- 由该账号 appBuild / appChannel 派生的客户端身份（per-account） ----
+
+  /// appBuild 解析成数字；空 / 非法 → 默认 8430300
+  int get appBuildInt {
+    final v = int.tryParse(appBuild.trim());
+    return (v != null && v > 0) ? v : 8430300;
+  }
+
+  /// 版本名：由 appBuild 推导（9.23.0→9230300，8.43.0→8430300）
+  String get appVersion {
+    final b = appBuildInt;
+    if (b == 8430300) return '8.43.0';
+    final major = b ~/ 1000000;
+    final minor = (b % 1000000) ~/ 10000;
+    final tail = b % 10000;
+    final patch = tail >= 300 ? (tail - 300) ~/ 100 : tail ~/ 100;
+    return '$major.$minor.$patch';
+  }
+
+  /// 渠道：空 → master
+  String get appChannelName {
+    final c = appChannel.trim();
+    return c.isEmpty ? 'master' : c;
+  }
+
+  /// 该账号 App 端的 User-Agent（和 build / channel 一致）
+  String get appUserAgent =>
+      'Mozilla/5.0 BiliDroid/$appVersion (bbcallen@gmail.com) os/android '
+      'model/android mobi_app/android build/$appBuildInt channel/$appChannelName '
+      'innerVer/$appBuildInt osVer/15 network/2';
+
+  /// 该账号 App 端的 statistics 参数
+  String get appStatistics =>
+      '{"appId":1,"platform":3,"version":"$appVersion","abtest":""}';
+
   const Account();
 }
 
