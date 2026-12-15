@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:PiliPlus/common/constants.dart';
-import 'package:PiliPlus/utils/app_identity.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -76,7 +75,7 @@ abstract final class MemberHttp {
       'pn': page,
       'ps': 10,
       's_locale': 'zh_CN',
-      'statistics': AppIdentity.statistics,
+      'statistics': Constants.statisticsApp,
       'vmid': mid,
     };
     final res = await Request().get(
@@ -85,7 +84,7 @@ abstract final class MemberHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': AppIdentity.userAgent,
+          'user-agent': Constants.userAgentApp,
         },
       ),
     );
@@ -147,7 +146,7 @@ abstract final class MemberHttp {
       'order': ?order?.name,
       'sort': ?sort?.name,
       'include_cursor': ?includeCursor,
-      'statistics': AppIdentity.statistics,
+      'statistics': Constants.statisticsApp,
       'vmid': mid,
     };
     final res = await Request().get(
@@ -156,7 +155,7 @@ abstract final class MemberHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': AppIdentity.userAgent,
+          'user-agent': Constants.userAgentApp,
         },
       ),
     );
@@ -231,7 +230,7 @@ abstract final class MemberHttp {
   //     'mobi_app': 'android',
   //     'platform': 'android',
   //     's_locale': 'zh_CN',
-  //     'statistics': AppIdentity.statistics,
+  //     'statistics': Constants.statisticsApp,
   //     'vmid': mid,
   //   };
   //   final res = await Request().get(
@@ -240,7 +239,7 @@ abstract final class MemberHttp {
   //     options: Options(
   //       headers: {
   //         'bili-http-engine': 'cronet',
-  //         'user-agent': AppIdentity.userAgent,
+  //         'user-agent': Constants.userAgentApp,
   //       },
   //     ),
   //   );
@@ -264,7 +263,7 @@ abstract final class MemberHttp {
       'platform': 'android',
       's_locale': 'zh_CN',
       'from_view_aid': ?fromViewAid,
-      'statistics': AppIdentity.statistics,
+      'statistics': Constants.statisticsApp,
       'vmid': mid,
     };
     final res = await Request().get(
@@ -273,7 +272,7 @@ abstract final class MemberHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': AppIdentity.userAgent,
+          'user-agent': Constants.userAgentApp,
         },
       ),
     );
@@ -814,7 +813,7 @@ abstract final class MemberHttp {
       'build': 8430300,
       'mVersion': 309,
       'mallVersion': 8430300,
-      'statistics': AppIdentity.statistics,
+      'statistics': Constants.statisticsApp,
     };
     AppSign.appSign(params);
     final res = await Request().post(

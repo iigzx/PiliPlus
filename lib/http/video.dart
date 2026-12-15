@@ -9,7 +9,6 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
-import 'package:PiliPlus/utils/app_identity.dart';
 import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
@@ -206,15 +205,15 @@ abstract final class VideoHttp {
       ),
       _ => (
         <String, Object>{
-          'build': AppIdentity.build,
+          'build': 8430300,
           'c_locale': 'zh_CN',
           'mobi_app': 'android',
           's_locale': 'zh_CN',
-          'statistics': AppIdentity.statistics,
+          'statistics': Constants.statisticsApp,
         },
         <String, String>{
           'app-key': 'android',
-          'User-Agent': AppIdentity.userAgent,
+          'User-Agent': Constants.userAgentApp,
         },
         Constants.appKeyAndroid,
         Constants.appSecAndroid,
@@ -222,7 +221,7 @@ abstract final class VideoHttp {
     };
     final params = <String, Object>{...channelParams};
     params.addAll({
-      'channel': channel == RcmdSource.app ? AppIdentity.channel : 'master',
+      'channel': 'master',
       'column': 2,
       'device': 'phone',
       'device_name': 'android',
@@ -246,6 +245,11 @@ abstract final class VideoHttp {
       'voice_balance': 0,
     });
     final account = Accounts.get(.recommend);
+    // build / channel 可自定义（设置里留空则用渠道预设）
+    final customBuild = int.tryParse(account.appBuild.trim());
+    if (customBuild != null) params['build'] = customBuild;
+    final customChannel = account.appChannel.trim();
+    if (customChannel.isNotEmpty) params['channel'] = customChannel;
     // App 端上游本来不发 fresh_type；只有用户显式选了值才带
     if (freshType != null) {
       final code = freshType.appCode(firstPage: freshIdx == 0);
