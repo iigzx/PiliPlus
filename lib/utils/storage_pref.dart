@@ -37,6 +37,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
+import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -998,6 +999,33 @@ abstract final class Pref {
 
   static bool get showMemberShop =>
       _setting.get(SettingBoxKey.showMemberShop, defaultValue: false);
+
+  // ---- 设备指纹相关（匿名账号用；登录账号存在各自账号里） ----
+
+  static String get buvidRemote =>
+      _setting.get(SettingBoxKey.buvidRemote, defaultValue: '');
+
+  static String get deviceModel => _setting.get(
+    SettingBoxKey.deviceModel,
+    defaultValue: DeviceFp.defaultModel,
+  );
+
+  static String get radioVersion => _setting.get(
+    SettingBoxKey.radioVersion,
+    defaultValue: DeviceFp.defaultRadio,
+  );
+
+  static String get fpLocal =>
+      _setting.get(SettingBoxKey.fpLocal, defaultValue: '');
+
+  static String get appBuild =>
+      _setting.get(SettingBoxKey.appBuild, defaultValue: '');
+
+  static String get appChannel =>
+      _setting.get(SettingBoxKey.appChannel, defaultValue: '');
+
+  static int get buvidMode =>
+      _setting.get(SettingBoxKey.buvidMode, defaultValue: 0);
 
   static SuperChatType get superChatType =>
       SuperChatType.values[_setting.get(

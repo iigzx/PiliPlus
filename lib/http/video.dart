@@ -9,6 +9,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
+import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
@@ -243,20 +244,27 @@ abstract final class VideoHttp {
       'splash_id': '',
       'voice_balance': 0,
     });
+    final account = Accounts.get(.recommend);
+    // build / channel 可自定义（设置里留空则用渠道预设）
+    final customBuild = int.tryParse(account.appBuild.trim());
+    if (customBuild != null) params['build'] = customBuild;
+    final customChannel = account.appChannel.trim();
+    if (customChannel.isNotEmpty) params['channel'] = customChannel;
     // App 端上游本来不发 fresh_type；只有用户显式选了值才带
     if (freshType != null) {
       final code = freshType.appCode(firstPage: freshIdx == 0);
       if (code != null) params['fresh_type'] = code;
     }
+    final fp = account.effectiveFp;
     final res = await Request().get(
       Api.recommendListApp,
       queryParameters: params,
       options: Options(
         headers: {
-          'buvid': Accounts.get(.recommend).buvid,
-          'fp_local': '1111111111111111111111111111111111111111111111111111111111111111',
-          'fp_remote': '1111111111111111111111111111111111111111111111111111111111111111',
-          'session_id': '11111111',
+          'buvid': account.effectiveBuvid,
+          'fp_local': fp,
+          'fp_remote': fp,
+          'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'x-bili-trace-id': Constants.traceId,
           'x-bili-aurora-eid': '',

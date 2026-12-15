@@ -3,6 +3,7 @@ import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/grpc_headers.dart';
+import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -43,6 +44,52 @@ sealed class Account {
   set buvid(String value) => throw UnimplementedError();
   String get buvid => throw UnimplementedError();
 
+  /// 服务端下发的 buvid（官方 `buvid_remote`），空串表示没有
+  String get buvidRemote => throw UnimplementedError();
+  set buvidRemote(String value) => throw UnimplementedError();
+
+  /// 用于 fp 计算的设备型号（官方取 `Build.MODEL`）
+  String get deviceModel => throw UnimplementedError();
+  set deviceModel(String value) => throw UnimplementedError();
+
+  /// 用于 fp 计算的基带版本（官方取 `Build.getRadioVersion()`）
+  String get radioVersion => throw UnimplementedError();
+  set radioVersion(String value) => throw UnimplementedError();
+
+  /// 手填的 fp；空串表示按官方算法自动生成
+  String get fpLocal => throw UnimplementedError();
+  set fpLocal(String value) => throw UnimplementedError();
+
+  /// `build` 覆盖；空串表示用渠道预设
+  String get appBuild => throw UnimplementedError();
+  set appBuild(String value) => throw UnimplementedError();
+
+  /// `channel` 覆盖；空串表示用渠道预设
+  String get appChannel => throw UnimplementedError();
+  set appChannel(String value) => throw UnimplementedError();
+
+  /// 用哪个 buvid 发请求：0=自动(remote 优先) 1=强制 remote 2=强制 local
+  int get buvidMode => throw UnimplementedError();
+  set buvidMode(int value) => throw UnimplementedError();
+
+  /// 实际发给服务端的 buvid：remote 优先，空则回落 local
+  String get effectiveBuvid {
+    final remote = buvidRemote;
+    if (buvidMode == 2 || remote.isEmpty) return buvid;
+    return remote;
+  }
+
+  /// 实际发给服务端的 fp：手填的优先，否则按官方算法现算
+  String get effectiveFp {
+    final custom = fpLocal;
+    if (custom.isNotEmpty) return custom;
+    return DeviceFp.cached(
+      buvid: effectiveBuvid,
+      model: deviceModel,
+      radio: radioVersion,
+    );
+  }
+
   const Account();
 }
 
@@ -71,7 +118,89 @@ class LoginAccount extends Account {
   set buvid(String value) {
     if (_buvid == value) return;
     _buvid = value;
+    DeviceFp.invalidate();
     grpcHeaders.addAll(GrpcHeaders.newHeaders(this));
+    onChange();
+  }
+
+  late String _buvidRemote = '';
+  @override
+  @HiveField(5)
+  String get buvidRemote => _buvidRemote;
+  @override
+  set buvidRemote(String value) {
+    if (_buvidRemote == value) return;
+    _buvidRemote = value;
+    DeviceFp.invalidate();
+    grpcHeaders.addAll(GrpcHeaders.newHeaders(this));
+    onChange();
+  }
+
+  late String _deviceModel = DeviceFp.defaultModel;
+  @override
+  @HiveField(6)
+  String get deviceModel => _deviceModel;
+  @override
+  set deviceModel(String value) {
+    if (_deviceModel == value) return;
+    _deviceModel = value;
+    DeviceFp.invalidate();
+    onChange();
+  }
+
+  late String _radioVersion = DeviceFp.defaultRadio;
+  @override
+  @HiveField(7)
+  String get radioVersion => _radioVersion;
+  @override
+  set radioVersion(String value) {
+    if (_radioVersion == value) return;
+    _radioVersion = value;
+    DeviceFp.invalidate();
+    onChange();
+  }
+
+  late String _fpLocal = '';
+  @override
+  @HiveField(8)
+  String get fpLocal => _fpLocal;
+  @override
+  set fpLocal(String value) {
+    if (_fpLocal == value) return;
+    _fpLocal = value;
+    onChange();
+  }
+
+  late String _appBuild = '';
+  @override
+  @HiveField(9)
+  String get appBuild => _appBuild;
+  @override
+  set appBuild(String value) {
+    if (_appBuild == value) return;
+    _appBuild = value;
+    onChange();
+  }
+
+  late String _appChannel = '';
+  @override
+  @HiveField(10)
+  String get appChannel => _appChannel;
+  @override
+  set appChannel(String value) {
+    if (_appChannel == value) return;
+    _appChannel = value;
+    onChange();
+  }
+
+  int _buvidMode = 0;
+  @override
+  @HiveField(11)
+  int get buvidMode => _buvidMode;
+  @override
+  set buvidMode(int value) {
+    if (_buvidMode == value) return;
+    _buvidMode = value;
     onChange();
   }
 
@@ -116,6 +245,13 @@ class LoginAccount extends Account {
     'refresh': refresh,
     'buvid': buvid,
     'type': type.map((i) => i.index).toList(),
+    if (buvidRemote.isNotEmpty) 'buvidRemote': buvidRemote,
+    if (deviceModel != DeviceFp.defaultModel) 'deviceModel': deviceModel,
+    if (radioVersion != DeviceFp.defaultRadio) 'radioVersion': radioVersion,
+    if (fpLocal.isNotEmpty) 'fpLocal': fpLocal,
+    if (appBuild.isNotEmpty) 'appBuild': appBuild,
+    if (appChannel.isNotEmpty) 'appChannel': appChannel,
+    if (buvidMode != 0) 'buvidMode': buvidMode,
   };
 
   late final String _midStr = cookieJar
@@ -131,8 +267,22 @@ class LoginAccount extends Account {
     this.refresh, [
     Set<AccountType>? type,
     String? buvid,
+    String? buvidRemote,
+    String? deviceModel,
+    String? radioVersion,
+    String? fpLocal,
+    String? appBuild,
+    String? appChannel,
+    int? buvidMode,
   ]) : type = type ?? {} {
     if (buvid != null) _buvid = buvid;
+    if (buvidRemote != null) _buvidRemote = buvidRemote;
+    if (deviceModel != null) _deviceModel = deviceModel;
+    if (radioVersion != null) _radioVersion = radioVersion;
+    if (fpLocal != null) _fpLocal = fpLocal;
+    if (appBuild != null) _appBuild = appBuild;
+    if (appChannel != null) _appChannel = appChannel;
+    if (buvidMode != null) _buvidMode = buvidMode;
     cookieJar.setBuvid3();
   }
 
@@ -142,6 +292,13 @@ class LoginAccount extends Account {
     json['refresh'],
     (json['type'] as Iterable?)?.map((i) => AccountType.values[i]).toSet(),
     json['buvid'],
+    json['buvidRemote'] as String?,
+    json['deviceModel'] as String?,
+    json['radioVersion'] as String?,
+    json['fpLocal'] as String?,
+    json['appBuild'] as String?,
+    json['appChannel'] as String?,
+    (json['buvidMode'] as num?)?.toInt(),
   );
 
   @override
@@ -183,8 +340,69 @@ class AnonymousAccount extends Account {
   set buvid(String value) {
     if (_buvid == value) return;
     _buvid = value;
+    DeviceFp.invalidate();
     grpcHeaders.addAll(GrpcHeaders.newHeaders(this));
     GStorage.setting.put(SettingBoxKey.buvid, value);
+  }
+
+  @override
+  String get buvidRemote => Pref.buvidRemote;
+  @override
+  set buvidRemote(String value) {
+    if (Pref.buvidRemote == value) return;
+    GStorage.setting.put(SettingBoxKey.buvidRemote, value);
+    DeviceFp.invalidate();
+    grpcHeaders.addAll(GrpcHeaders.newHeaders(this));
+  }
+
+  @override
+  String get deviceModel => Pref.deviceModel;
+  @override
+  set deviceModel(String value) {
+    if (Pref.deviceModel == value) return;
+    GStorage.setting.put(SettingBoxKey.deviceModel, value);
+    DeviceFp.invalidate();
+  }
+
+  @override
+  String get radioVersion => Pref.radioVersion;
+  @override
+  set radioVersion(String value) {
+    if (Pref.radioVersion == value) return;
+    GStorage.setting.put(SettingBoxKey.radioVersion, value);
+    DeviceFp.invalidate();
+  }
+
+  @override
+  String get fpLocal => Pref.fpLocal;
+  @override
+  set fpLocal(String value) {
+    if (Pref.fpLocal == value) return;
+    GStorage.setting.put(SettingBoxKey.fpLocal, value);
+  }
+
+  @override
+  String get appBuild => Pref.appBuild;
+  @override
+  set appBuild(String value) {
+    if (Pref.appBuild == value) return;
+    GStorage.setting.put(SettingBoxKey.appBuild, value);
+  }
+
+  @override
+  String get appChannel => Pref.appChannel;
+  @override
+  set appChannel(String value) {
+    if (Pref.appChannel == value) return;
+    GStorage.setting.put(SettingBoxKey.appChannel, value);
+  }
+
+  @override
+  int get buvidMode => Pref.buvidMode;
+  @override
+  set buvidMode(int value) {
+    if (Pref.buvidMode == value) return;
+    GStorage.setting.put(SettingBoxKey.buvidMode, value);
   }
 
   @override

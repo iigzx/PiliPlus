@@ -4,6 +4,7 @@ import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
+import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/models/common/live/live_contribution_rank_type.dart';
 import 'package:PiliPlus/models/common/live/live_search_type.dart';
 import 'package:PiliPlus/models_new/live/live_area_list/area_item.dart';
@@ -226,10 +227,10 @@ abstract final class LiveHttp {
       queryParameters: params,
       options: Options(
         headers: {
-          'buvid': recommend.buvid,
-          'fp_local': '1111111111111111111111111111111111111111111111111111111111111111',
-          'fp_remote': '1111111111111111111111111111111111111111111111111111111111111111',
-          'session_id': '11111111',
+          'buvid': recommend.effectiveBuvid,
+          'fp_local': recommend.effectiveFp,
+          'fp_remote': recommend.effectiveFp,
+          'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'app-key': 'android',
           'User-Agent': Constants.userAgentApp,
@@ -304,10 +305,10 @@ abstract final class LiveHttp {
       queryParameters: params,
       options: Options(
         headers: {
-          'buvid': recommend.buvid,
-          'fp_local': '1111111111111111111111111111111111111111111111111111111111111111',
-          'fp_remote': '1111111111111111111111111111111111111111111111111111111111111111',
-          'session_id': '11111111',
+          'buvid': recommend.effectiveBuvid,
+          'fp_local': recommend.effectiveFp,
+          'fp_remote': recommend.effectiveFp,
+          'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'app-key': 'android',
           'User-Agent': Constants.userAgentApp,

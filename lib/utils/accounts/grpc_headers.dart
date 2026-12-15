@@ -50,17 +50,21 @@ abstract final class GrpcHeaders {
   );
 
   static Map<String, String> newHeaders(Account account) {
+    final buvid = account.effectiveBuvid;
+    final fp = account.effectiveFp;
     return {
       ..._base,
       if (account.accessKey != null)
         'authorization': 'identify_v1 ${account.accessKey}',
-      'buvid': account.buvid,
+      'buvid': buvid,
       'x-bili-fawkes-req-bin': fawkes,
       'x-bili-device-bin': base64Encode(
         Device(
           appId: 5,
           build: _build,
-          buvid: account.buvid,
+          buvid: buvid,
+          fpLocal: fp,
+          fpRemote: fp,
           mobiApp: _mobiApp,
           platform: _device,
           channel: _biliChannel,
@@ -77,7 +81,7 @@ abstract final class GrpcHeaders {
           device: _device,
           build: _build,
           channel: _biliChannel,
-          buvid: account.buvid,
+          buvid: buvid,
           platform: _device,
         ).writeToBuffer(),
       ),

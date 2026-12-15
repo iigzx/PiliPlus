@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
+import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -68,57 +69,212 @@ Widget _getAccountDetail(BuildContext context) {
 }
 
 void _showBuvidDialog(BuildContext context, VoidCallback setState) {
-  final filter = [
+  final accounts = [AnonymousAccount(), ...Accounts.account.values];
+  final pageContext = context;
+  showDialog<void>(
+    context: context,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return AlertDialog(
+        title: const Text('buvid / 设备指纹'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              for (final a in accounts)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('mid: ${a.mid}'),
+                  subtitle: Text(
+                    a.effectiveBuvid,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Get.back();
+                    _showAccountBuvidDialog(pageContext, a, setState);
+                  },
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '关闭',
+              style: TextStyle(color: theme.colorScheme.outline),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// 单个账号的设备标识编辑。
+///
+/// 字段说明：
+/// - buvid：本地推导的 buvid（官方 `buvid_local`）
+/// - buvid_remote：服务端下发的 buvid（官方 `buvid_remote`），取自真机 dump
+/// - model / radio：fp 前 32 位 = MD5(buvid_remote + model + radio) 的入参，来自真机
+/// - fp：留空 = 按官方算法自动生成；手填则原样发送
+/// - build / channel：留空 = 用渠道预设（覆盖 App 端推荐请求里的同名字段）
+/// - 使用哪个 buvid：默认 remote 优先（与官方 `BuvidHelper.getBuvid()` 一致）
+void _showAccountBuvidDialog(
+  BuildContext context,
+  Account account,
+  VoidCallback setState,
+) async {
+  final buvidCtr = TextEditingController(text: account.buvid);
+  final remoteCtr = TextEditingController(text: account.buvidRemote);
+  final modelCtr = TextEditingController(text: account.deviceModel);
+  final radioCtr = TextEditingController(text: account.radioVersion);
+  final fpCtr = TextEditingController(text: account.fpLocal);
+  final buildCtr = TextEditingController(text: account.appBuild);
+  final channelCtr = TextEditingController(text: account.appChannel);
+  var buvidMode = account.buvidMode;
+
+  final hexFilter = [
     FilteringTextInputFormatter.allow(
       RegExp(r"[a-z\d\-_]+", caseSensitive: false),
     ),
   ];
-  final controllers = [
-    (
-      AnonymousAccount(),
-      TextEditingController(text: AnonymousAccount().buvid),
-    ),
-    ...Accounts.account.values.map(
-      (i) => (i, TextEditingController(text: i.buvid)),
+  final radioFilter = [
+    FilteringTextInputFormatter.allow(
+      RegExp(r"[a-z\d\-,_]+", caseSensitive: false),
     ),
   ];
-  showDialog<bool>(
+  final numFilter = [
+    FilteringTextInputFormatter.allow(RegExp(r"\d+")),
+  ];
+
+  await showDialog<void>(
     context: context,
-    builder: (context) {
-      final theme = Theme.of(context);
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
       return StatefulBuilder(
-        onDispose: () {
-          for (var (_, ctr) in controllers) {
-            ctr.dispose();
-          }
-          controllers.clear();
-        },
-        builder: (context, _) => AlertDialog(
-          title: const Text('buvid'),
+        builder: (context, setLocalState) => AlertDialog(
+          title: Text('mid: ${account.mid}'),
           content: SingleChildScrollView(
             child: Column(
-              spacing: 8,
               mainAxisSize: .min,
-              children: controllers
-                  .map(
-                    (i) => TextField(
-                      controller: i.$2,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: 'mid: ${i.$1.mid}',
-                        labelStyle: theme.textTheme.titleMedium,
-                        suffixIcon: IconButton(
-                          onPressed: () =>
-                              i.$2.text = LoginUtils.generateBuvid(),
-                          iconSize: 24,
-                          tooltip: '随机',
-                          icon: const Icon(Icons.casino_outlined),
-                        ),
-                      ),
-                      inputFormatters: filter,
+              crossAxisAlignment: .start,
+              children: [
+                TextField(
+                  controller: buvidCtr,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: 'buvid',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          buvidCtr.text = LoginUtils.generateBuvid(),
+                      iconSize: 24,
+                      tooltip: '随机',
+                      icon: const Icon(Icons.casino_outlined),
                     ),
-                  )
-                  .toList(),
+                  ),
+                  inputFormatters: hexFilter,
+                ),
+                TextField(
+                  controller: remoteCtr,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'buvid_remote',
+                    helperText: '官方 buvid_remote（服务端下发）；留空则回落 buvid',
+                  ),
+                  inputFormatters: hexFilter,
+                ),
+                TextField(
+                  controller: modelCtr,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'model',
+                    helperText: 'Build.MODEL，fp 计算用（大写）',
+                  ),
+                  inputFormatters: hexFilter,
+                ),
+                TextField(
+                  controller: radioCtr,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'radio',
+                    helperText: 'Build.getRadioVersion()，逗号原样保留',
+                  ),
+                  inputFormatters: radioFilter,
+                ),
+                TextField(
+                  controller: fpCtr,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: 'fp',
+                    helperText: '留空自动生成（MD5(buvid_remote+model+radio)+时间戳+随机+校验）',
+                    suffixIcon: IconButton(
+                      tooltip: '重新生成',
+                      iconSize: 24,
+                      icon: const Icon(Icons.casino_outlined),
+                      onPressed: () {
+                        final bv = remoteCtr.text.trim().isNotEmpty
+                            ? remoteCtr.text.trim()
+                            : buvidCtr.text.trim();
+                        final md = modelCtr.text.trim().isEmpty
+                            ? DeviceFp.defaultModel
+                            : modelCtr.text.trim();
+                        final rd = radioCtr.text.trim().isEmpty
+                            ? DeviceFp.defaultRadio
+                            : radioCtr.text.trim();
+                        fpCtr.text = DeviceFp.generate(
+                          buvid: bv,
+                          model: md,
+                          radio: rd,
+                        );
+                      },
+                    ),
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r"[a-f\d]")),
+                  ],
+                ),
+                TextField(
+                  controller: buildCtr,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'build',
+                    helperText: '留空用渠道预设（如 8430300）',
+                  ),
+                  inputFormatters: numFilter,
+                ),
+                TextField(
+                  controller: channelCtr,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'channel',
+                    helperText: '留空用渠道预设（master）',
+                  ),
+                  inputFormatters: hexFilter,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text('使用哪个 buvid', style: theme.textTheme.bodyMedium),
+                    const SizedBox(width: 12),
+                    DropdownButton<int>(
+                      value: buvidMode,
+                      isDense: true,
+                      items: const [
+                        DropdownMenuItem(value: 0, child: Text('自动 (remote 优先)')),
+                        DropdownMenuItem(value: 1, child: Text('强制 remote')),
+                        DropdownMenuItem(value: 2, child: Text('强制 local')),
+                      ],
+                      onChanged: (v) =>
+                          setLocalState(() => buvidMode = v ?? 0),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           actions: [
@@ -132,11 +288,20 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
             TextButton(
               onPressed: () {
                 Get.back();
-                for (var (account, ctr) in controllers) {
-                  if (ctr.text case final text when text.isNotEmpty) {
-                    account.buvid = text;
-                  }
-                }
+                account.buvid = buvidCtr.text.trim();
+                account.buvidRemote = remoteCtr.text.trim();
+                account.deviceModel = modelCtr.text.trim().isEmpty
+                    ? DeviceFp.defaultModel
+                    : modelCtr.text.trim();
+                account.radioVersion = radioCtr.text.trim().isEmpty
+                    ? DeviceFp.defaultRadio
+                    : radioCtr.text.trim();
+                account.fpLocal = fpCtr.text.trim();
+                account.appBuild = buildCtr.text.trim();
+                account.appChannel = channelCtr.text.trim();
+                account.buvidMode = buvidMode;
+                DeviceFp.invalidate();
+                setState();
               },
               child: const Text('确定'),
             ),
@@ -145,4 +310,12 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
       );
     },
   );
+
+  buvidCtr.dispose();
+  remoteCtr.dispose();
+  modelCtr.dispose();
+  radioCtr.dispose();
+  fpCtr.dispose();
+  buildCtr.dispose();
+  channelCtr.dispose();
 }
