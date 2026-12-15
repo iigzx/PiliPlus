@@ -5,7 +5,11 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
+import 'package:PiliPlus/utils/app_identity.dart';
 import 'package:PiliPlus/utils/device_fp.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -82,6 +86,20 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
             mainAxisSize: .min,
             crossAxisAlignment: .start,
             children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('App 版本 / 渠道（全局）'),
+                subtitle: Text(
+                  'build ${AppIdentity.build} · ${AppIdentity.version} · channel ${AppIdentity.channel}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Get.back();
+                  _showAppIdentityDialog(pageContext, setState);
+                },
+              ),
+              const Divider(height: 8),
               for (final a in accounts)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -134,8 +152,6 @@ void _showAccountBuvidDialog(
   final modelCtr = TextEditingController(text: account.deviceModel);
   final radioCtr = TextEditingController(text: account.radioVersion);
   final fpCtr = TextEditingController(text: account.fpLocal);
-  final buildCtr = TextEditingController(text: account.appBuild);
-  final channelCtr = TextEditingController(text: account.appChannel);
   var buvidMode = account.buvidMode;
 
   final hexFilter = [
@@ -147,9 +163,6 @@ void _showAccountBuvidDialog(
     FilteringTextInputFormatter.allow(
       RegExp(r"[a-z\d\-,_]+", caseSensitive: false),
     ),
-  ];
-  final numFilter = [
-    FilteringTextInputFormatter.allow(RegExp(r"\d+")),
   ];
 
   await showDialog<void>(
@@ -238,24 +251,6 @@ void _showAccountBuvidDialog(
                     FilteringTextInputFormatter.allow(RegExp(r"[a-f\d]")),
                   ],
                 ),
-                TextField(
-                  controller: buildCtr,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'build',
-                    helperText: '留空用渠道预设（如 8430300）',
-                  ),
-                  inputFormatters: numFilter,
-                ),
-                TextField(
-                  controller: channelCtr,
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    labelText: 'channel',
-                    helperText: '留空用渠道预设（master）',
-                  ),
-                  inputFormatters: hexFilter,
-                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -296,10 +291,25 @@ void _showAccountBuvidDialog(
                 account.radioVersion = radioCtr.text.trim().isEmpty
                     ? DeviceFp.defaultRadio
                     : radioCtr.text.trim();
-                account.fpLocal = fpCtr.text.trim();
-                account.appBuild = buildCtr.text.trim();
-                account.appChannel = channelCtr.text.trim();
                 account.buvidMode = buvidMode;
+                // 手填的 fp：若前 32 位与当前 buvid/model/radio 对不上，说明
+                // 参数改过了，丢弃让 effectiveFp 自动重新生成
+                final fp = fpCtr.text.trim();
+                if (fp.isNotEmpty &&
+                    fp.length == 64 &&
+                    fp.startsWith(
+                      DeviceFp.generate(
+                        buvid: account.effectiveBuvid,
+                        model: account.deviceModel,
+                        radio: account.radioVersion,
+                      ).substring(0, 32),
+                    )) {
+                  account.fpLocal = fp;
+                } else if (fp.isEmpty) {
+                  account.fpLocal = '';
+                } else {
+                  account.fpLocal = '';
+                }
                 DeviceFp.invalidate();
                 setState();
               },
@@ -316,6 +326,82 @@ void _showAccountBuvidDialog(
   modelCtr.dispose();
   radioCtr.dispose();
   fpCtr.dispose();
+}
+
+/// 全局的客户端版本伪装：build(versionCode) + channel(分发渠道)。
+///
+/// 这两项同时作用于 App 端请求的 `build`/`channel` 参数、`User-Agent`
+/// 以及 `statistics` 里的 version —— 改一处，全局生效。
+void _showAppIdentityDialog(BuildContext context, VoidCallback setState) async {
+  final buildCtr = TextEditingController(text: Pref.appBuild);
+  final channelCtr = TextEditingController(text: Pref.appChannel);
+
+  final buildFilter = [
+    FilteringTextInputFormatter.allow(RegExp(r"\d+")),
+  ];
+  final textFilter = [
+    FilteringTextInputFormatter.allow(
+      RegExp(r"[a-z\d\-_]+", caseSensitive: false),
+    ),
+  ];
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
+      return AlertDialog(
+        title: const Text('App 版本 / 渠道'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              TextField(
+                controller: buildCtr,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: 'build',
+                  helperText: '留空 = 默认 8430300；填 9220300 即 9.22.0',
+                ),
+                inputFormatters: buildFilter,
+              ),
+              TextField(
+                controller: channelCtr,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'channel',
+                  helperText: '官方包为 bili；留空 = 默认 master',
+                ),
+                inputFormatters: textFilter,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(color: theme.colorScheme.outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              GStorage.setting.put(SettingBoxKey.appBuild, buildCtr.text.trim());
+              GStorage.setting.put(
+                SettingBoxKey.appChannel,
+                channelCtr.text.trim(),
+              );
+              setState();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      );
+    },
+  );
+
   buildCtr.dispose();
   channelCtr.dispose();
 }

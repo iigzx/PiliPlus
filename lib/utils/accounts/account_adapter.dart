@@ -23,8 +23,6 @@ class LoginAccountAdapter extends TypeAdapter<LoginAccount> {
       fields[6] as String?,
       fields[7] as String?,
       fields[8] as String?,
-      fields[9] as String?,
-      fields[10] as String?,
       (fields[11] as num?)?.toInt(),
     );
   }
@@ -32,7 +30,7 @@ class LoginAccountAdapter extends TypeAdapter<LoginAccount> {
   @override
   void write(BinaryWriter writer, LoginAccount obj) {
     writer
-      ..writeByte(12)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.cookieJar)
       ..writeByte(1)
@@ -51,10 +49,6 @@ class LoginAccountAdapter extends TypeAdapter<LoginAccount> {
       ..write(obj.radioVersion)
       ..writeByte(8)
       ..write(obj.fpLocal)
-      ..writeByte(9)
-      ..write(obj.appBuild)
-      ..writeByte(10)
-      ..write(obj.appChannel)
       ..writeByte(11)
       ..write(obj.buvidMode);
   }

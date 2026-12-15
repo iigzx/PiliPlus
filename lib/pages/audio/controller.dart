@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:PiliPlus/utils/app_identity.dart';
 
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
@@ -370,7 +371,7 @@ class AudioController extends GetxController
 
   Future<void> _onOpenMedia(
     String url, {
-    String ua = Constants.userAgentApp,
+    String ua = AppIdentity.userAgent,
     String? referer,
     http_model.Volume? volume,
   }) async {

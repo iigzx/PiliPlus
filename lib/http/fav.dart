@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/utils/app_identity.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/fav_order_type.dart';
@@ -587,7 +588,7 @@ abstract final class FavHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
       'up_mid': mid,
     };
     final res = await Request().get(
@@ -596,7 +597,7 @@ abstract final class FavHttp {
       options: Options(
         headers: {
           'bili-http-engine': 'cronet',
-          'user-agent': Constants.userAgentApp,
+          'user-agent': AppIdentity.userAgent,
         },
       ),
     );

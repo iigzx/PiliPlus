@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/utils/app_identity.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -219,7 +220,7 @@ abstract final class LiveHttp {
       if (recommend.isLogin) 'relation_page': 1,
       's_locale': 'zh_CN',
       'scale': 2,
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -233,7 +234,7 @@ abstract final class LiveHttp {
           'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'app-key': 'android',
-          'User-Agent': Constants.userAgentApp,
+          'User-Agent': AppIdentity.userAgent,
           'x-bili-trace-id': Constants.traceId,
           'x-bili-aurora-eid': '',
           'x-bili-aurora-zone': '',
@@ -297,7 +298,7 @@ abstract final class LiveHttp {
       'tag_version': 1,
       's_locale': 'zh_CN',
       'scale': 2,
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -311,7 +312,7 @@ abstract final class LiveHttp {
           'session_id': DeviceFp.sessionId,
           'env': 'prod',
           'app-key': 'android',
-          'User-Agent': Constants.userAgentApp,
+          'User-Agent': AppIdentity.userAgent,
           'x-bili-trace-id': Constants.traceId,
           'x-bili-aurora-eid': '',
           'x-bili-aurora-zone': '',
@@ -339,7 +340,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -370,7 +371,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -406,7 +407,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
     };
     AppSign.appSign(data);
     final res = await Request().post(
@@ -440,7 +441,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
     };
     AppSign.appSign(params);
     final res = await Request().get(
@@ -476,7 +477,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
       'type': type.name,
     };
     AppSign.appSign(params);
@@ -779,7 +780,7 @@ abstract final class LiveHttp {
       'mobi_app': 'android',
       'platform': 'android',
       's_locale': 'zh_CN',
-      'statistics': Constants.statisticsApp,
+      'statistics': AppIdentity.statistics,
       'version': '8.43.0',
       'id': id,
       'id_type': type,
