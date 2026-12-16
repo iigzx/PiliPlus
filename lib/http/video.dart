@@ -246,6 +246,13 @@ abstract final class VideoHttp {
       'splash_id': '',
       'voice_balance': 0,
     });
+    // video_mode / inline_sound_cold_state 可自定义（仅 App 渠道；留空不发送）
+    if (channel == RcmdSource.app) {
+      if (Pref.videoMode.isNotEmpty) params['video_mode'] = Pref.videoMode;
+      if (Pref.inlineSoundColdState.isNotEmpty) {
+        params['inline_sound_cold_state'] = Pref.inlineSoundColdState;
+      }
+    }
     // App 端上游本来不发 fresh_type；只有用户显式选了值才带
     if (freshType != null) {
       final code = freshType.appCode(firstPage: freshIdx == 0);

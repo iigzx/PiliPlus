@@ -321,6 +321,14 @@ abstract final class Pref {
     return RcmdFreshType.upstream;
   }
 
+  /// App 端推荐流的 `video_mode`：'' = 不发送；可选 -1/1/2/11/12
+  static String get videoMode =>
+      _setting.get(SettingBoxKey.videoMode, defaultValue: '');
+
+  /// App 端推荐流的 `inline_sound_cold_state`：'' = 不发送；可选 0/1/2/3/4
+  static String get inlineSoundColdState =>
+      _setting.get(SettingBoxKey.inlineSoundColdState, defaultValue: '');
+
   static String get systemProxyHost =>
       _setting.get(SettingBoxKey.systemProxyHost, defaultValue: '');
 

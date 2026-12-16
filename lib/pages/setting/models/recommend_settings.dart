@@ -27,6 +27,19 @@ List<SettingsModel> get recommendSettings => [
     onTap: _showFreshTypeDialog,
   ),
   NormalModel(
+    title: 'video_mode',
+    getSubtitle: () => _optionLabel(_videoModeValues, Pref.videoMode),
+    leading: const Icon(Icons.smart_display_outlined),
+    onTap: _showVideoModeDialog,
+  ),
+  NormalModel(
+    title: 'inline_sound_cold_state',
+    getSubtitle: () =>
+        _optionLabel(_inlineSoundValues, Pref.inlineSoundColdState),
+    leading: const Icon(Icons.volume_up_outlined),
+    onTap: _showInlineSoundDialog,
+  ),
+  NormalModel(
     title: '换推荐内容？',
     subtitle: '实测各开关对推荐内容的影响力排序',
     leading: const Icon(Icons.help_outline),
@@ -301,4 +314,62 @@ void _showRcmdImpactDialog(BuildContext context, VoidCallback setState) {
       );
     },
   );
+}
+
+
+const _videoModeValues = <(String, String)>[
+  ('', '不发送'),
+  ('-1', 'MODE_DEFAULT (-1)'),
+  ('1', 'MODE_SERVER_AUTO (1)'),
+  ('2', 'MODE_SERVER_STORY (2)'),
+  ('11', 'MODE_USER_AUTO (11)'),
+  ('12', 'MODE_USER_STORY (12)'),
+];
+
+const _inlineSoundValues = <(String, String)>[
+  ('', '不发送'),
+  ('0', 'MODE_DEFAULT (0)'),
+  ('1', 'MODE_SERVER_OPEN (1)'),
+  ('2', 'MODE_SERVER_CLOSE (2)'),
+  ('3', 'MODE_USER_OPEN (3)'),
+  ('4', 'MODE_USER_CLOSE (4)'),
+];
+
+String _optionLabel(List<(String, String)> opts, String v) =>
+    opts.firstWhere((e) => e.$1 == v, orElse: () => opts.first).$2;
+
+Future<void> _showVideoModeDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<String>(
+    context: context,
+    builder: (context) => SelectDialog<String>(
+      title: 'video_mode',
+      value: Pref.videoMode,
+      values: _videoModeValues,
+    ),
+  );
+  if (res != null) {
+    GStorage.setting.put(SettingBoxKey.videoMode, res).whenComplete(setState);
+  }
+}
+
+Future<void> _showInlineSoundDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<String>(
+    context: context,
+    builder: (context) => SelectDialog<String>(
+      title: 'inline_sound_cold_state',
+      value: Pref.inlineSoundColdState,
+      values: _inlineSoundValues,
+    ),
+  );
+  if (res != null) {
+    GStorage.setting
+        .put(SettingBoxKey.inlineSoundColdState, res)
+        .whenComplete(setState);
+  }
 }

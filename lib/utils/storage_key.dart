@@ -50,6 +50,8 @@ abstract final class SettingBoxKey {
       appRcmd = 'appRcmd',
       rcmdSource = 'rcmdSource',
       rcmdFreshType = 'rcmdFreshType',
+      videoMode = 'videoMode',
+      inlineSoundColdState = 'inlineSoundColdState',
       enableSaveLastData = 'enableSaveLastData',
       minDurationForRcmd = 'minDurationForRcmd',
       minPlayForRcmd = 'minPlayForRcmd',
