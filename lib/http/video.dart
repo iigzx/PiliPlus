@@ -236,7 +236,7 @@ abstract final class VideoHttp {
       'channel': channel == RcmdSource.app ? account.appChannelName : 'master',
       'column': 2,
       'device': 'phone',
-      'device_name': 'android',
+      'device_name': account.deviceModel,
       'device_type': 0,
       'disable_rcmd': 0,
       'flush': 8,

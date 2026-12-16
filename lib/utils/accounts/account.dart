@@ -115,11 +115,16 @@ sealed class Account {
     return c.isEmpty ? 'master' : c;
   }
 
-  /// 该账号 App 端的 User-Agent（和 build / channel 一致）
+  /// 该账号 App 端的 User-Agent（和 build / channel / deviceModel 一致）
+  ///
+  /// 对齐官方 9.x 格式：`BiliDroid/<ver> (email) <ver> os/android
+  /// model/<Build.MODEL> mobi_app/android build/<build> channel/<ch>
+  /// innerVer/<build+10> osVer/16 network/0`
+  /// （osVer/network 取真机 RMX6688 的官方抓包值 16 / 0）
   String get appUserAgent =>
-      'Mozilla/5.0 BiliDroid/$appVersion (bbcallen@gmail.com) os/android '
-      'model/android mobi_app/android build/$appBuildInt channel/$appChannelName '
-      'innerVer/$appBuildInt osVer/15 network/2';
+      'Mozilla/5.0 BiliDroid/$appVersion (bbcallen@gmail.com) $appVersion os/android '
+      'model/$deviceModel mobi_app/android build/$appBuildInt channel/$appChannelName '
+      'innerVer/${appBuildInt + 10} osVer/16 network/0';
 
   /// 该账号 App 端的 statistics 参数
   String get appStatistics =>
