@@ -329,6 +329,10 @@ abstract final class Pref {
   static String get inlineSoundColdState =>
       _setting.get(SettingBoxKey.inlineSoundColdState, defaultValue: '');
 
+  /// 禁用的 feed/index 参数（逗号分隔）；空 = 全部发送
+  static String get rcmdDisabledParams =>
+      _setting.get(SettingBoxKey.rcmdDisabledParams, defaultValue: '');
+
   static String get systemProxyHost =>
       _setting.get(SettingBoxKey.systemProxyHost, defaultValue: '');
 

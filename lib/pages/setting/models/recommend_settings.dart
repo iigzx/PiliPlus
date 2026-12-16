@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_fresh_type.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
@@ -28,16 +29,28 @@ List<SettingsModel> get recommendSettings => [
   ),
   NormalModel(
     title: 'video_mode',
-    getSubtitle: () => _optionLabel(_videoModeValues, Pref.videoMode),
+    getSubtitle: () =>
+        '${_optionLabel(_videoModeValues, Pref.videoMode)}'
+        ' · 对应官方「首页视频播放模式」：11=自动 / 12=竖屏模式（取流几乎全竖屏短视频）',
     leading: const Icon(Icons.smart_display_outlined),
     onTap: _showVideoModeDialog,
   ),
   NormalModel(
     title: 'inline_sound_cold_state',
     getSubtitle: () =>
-        _optionLabel(_inlineSoundValues, Pref.inlineSoundColdState),
+        '${_optionLabel(_inlineSoundValues, Pref.inlineSoundColdState)}'
+        ' · 对应官方「大卡默认声音（重启后生效）」：1=默认打开 / 2=默认静音',
     leading: const Icon(Icons.volume_up_outlined),
     onTap: _showInlineSoundDialog,
+  ),
+  NormalModel(
+    title: '自定义 feed 参数',
+    getSubtitle: () {
+      final d = Pref.rcmdDisabledParams;
+      return d.isEmpty ? '全部发送' : '已禁用：$d';
+    },
+    leading: const Icon(Icons.checklist),
+    onTap: _showRcmdParamsDialog,
   ),
   NormalModel(
     title: '换推荐内容？',
@@ -317,25 +330,25 @@ void _showRcmdImpactDialog(BuildContext context, VoidCallback setState) {
 }
 
 
-const _videoModeValues = <(String, String)>[
-  ('', '不发送'),
-  ('-1', 'MODE_DEFAULT (-1)'),
-  ('1', 'MODE_SERVER_AUTO (1)'),
-  ('2', 'MODE_SERVER_STORY (2)'),
-  ('11', 'MODE_USER_AUTO (11)'),
-  ('12', 'MODE_USER_STORY (12)'),
+const _videoModeValues = <(String, String, String)>[
+  ('', '不发送', '不传 video_mode（PiliPlus 旧行为）'),
+  ('-1', 'MODE_DEFAULT (-1)', '未设置，交给服务端决定（实测 config.video_mode 回落到 1）'),
+  ('1', 'MODE_SERVER_AUTO (1)', '服务端下发值：自动（客户端发只回显，不改内容）'),
+  ('2', 'MODE_SERVER_STORY (2)', '服务端下发值：竖屏（客户端发只回显，不改内容）'),
+  ('11', 'MODE_USER_AUTO (11)', '用户：自动模式'),
+  ('12', 'MODE_USER_STORY (12)', '用户：竖屏模式（实测取流几乎全是 vertical_av）'),
 ];
 
-const _inlineSoundValues = <(String, String)>[
-  ('', '不发送'),
-  ('0', 'MODE_DEFAULT (0)'),
-  ('1', 'MODE_SERVER_OPEN (1)'),
-  ('2', 'MODE_SERVER_CLOSE (2)'),
-  ('3', 'MODE_USER_OPEN (3)'),
-  ('4', 'MODE_USER_CLOSE (4)'),
+const _inlineSoundValues = <(String, String, String)>[
+  ('', '不发送', '不传 inline_sound_cold_state'),
+  ('0', 'MODE_DEFAULT (0)', '未设置（实测服务端不回显 config 字段）'),
+  ('1', 'MODE_SERVER_OPEN (1)', '服务端：默认打开（首页大卡出声音）'),
+  ('2', 'MODE_SERVER_CLOSE (2)', '服务端：默认静音'),
+  ('3', 'MODE_USER_OPEN (3)', '用户：默认打开'),
+  ('4', 'MODE_USER_CLOSE (4)', '用户：默认静音'),
 ];
 
-String _optionLabel(List<(String, String)> opts, String v) =>
+String _optionLabel(List<(String, String, String)> opts, String v) =>
     opts.firstWhere((e) => e.$1 == v, orElse: () => opts.first).$2;
 
 Future<void> _showVideoModeDialog(
@@ -347,7 +360,9 @@ Future<void> _showVideoModeDialog(
     builder: (context) => SelectDialog<String>(
       title: 'video_mode',
       value: Pref.videoMode,
-      values: _videoModeValues,
+      values: [for (final e in _videoModeValues) (e.$1, e.$2)],
+      subtitleBuilder: (context, index, _) =>
+          Text(_videoModeValues[index].$3),
     ),
   );
   if (res != null) {
@@ -364,12 +379,76 @@ Future<void> _showInlineSoundDialog(
     builder: (context) => SelectDialog<String>(
       title: 'inline_sound_cold_state',
       value: Pref.inlineSoundColdState,
-      values: _inlineSoundValues,
+      values: [for (final e in _inlineSoundValues) (e.$1, e.$2)],
+      subtitleBuilder: (context, index, _) =>
+          Text(_inlineSoundValues[index].$3),
     ),
   );
   if (res != null) {
     GStorage.setting
         .put(SettingBoxKey.inlineSoundColdState, res)
+        .whenComplete(setState);
+  }
+}
+
+/// 自定义 feed/index 要发送哪些参数：勾选 = 发送；取消 = 不发送（从 query 移除）。
+Future<void> _showRcmdParamsDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final disabled = Pref.rcmdDisabledParams
+      .split(',')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toSet();
+  final res = await showDialog<Set<String>>(
+    context: context,
+    builder: (context) {
+      final selected = {...disabled};
+      return StatefulBuilder(
+        builder: (context, setLocalState) => AlertDialog(
+          title: const Text('自定义 feed 参数'),
+          content: SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: .min,
+                children: [
+                  for (final name in VideoHttp.rcmdAppParamNames)
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(name),
+                      value: !selected.contains(name),
+                      onChanged: (v) => setLocalState(() {
+                        if (v == true) {
+                          selected.remove(name);
+                        } else {
+                          selected.add(name);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: Get.back,
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(selected),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  if (res != null) {
+    GStorage.setting
+        .put(SettingBoxKey.rcmdDisabledParams, res.join(','))
         .whenComplete(setState);
   }
 }

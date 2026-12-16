@@ -52,6 +52,7 @@ abstract final class SettingBoxKey {
       rcmdFreshType = 'rcmdFreshType',
       videoMode = 'videoMode',
       inlineSoundColdState = 'inlineSoundColdState',
+      rcmdDisabledParams = 'rcmdDisabledParams',
       enableSaveLastData = 'enableSaveLastData',
       minDurationForRcmd = 'minDurationForRcmd',
       minPlayForRcmd = 'minPlayForRcmd',

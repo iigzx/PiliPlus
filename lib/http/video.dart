@@ -48,6 +48,16 @@ import 'package:protobuf/protobuf.dart';
 
 /// view层根据 status 判断渲染逻辑
 abstract final class VideoHttp {
+  /// App 渠道 feed/index 会发出的参数名（设置里「自定义 feed 参数」勾选用）
+  static const List<String> rcmdAppParamNames = [
+    'build', 'c_locale', 'mobi_app', 's_locale', 'statistics',
+    'channel', 'column', 'device', 'device_name', 'device_type',
+    'disable_rcmd', 'flush', 'fnval', 'fnver', 'force_host', 'fourk',
+    'guidance', 'https_url_req', 'idx', 'network', 'platform',
+    'player_net', 'pull', 'qn', 'recsys_mode', 'splash_id', 'voice_balance',
+    'video_mode', 'inline_sound_cold_state', 'fresh_type',
+  ];
+
   static RegExp zoneRegExp = RegExp(Pref.banWordForZone, caseSensitive: false);
   static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
 
@@ -257,6 +267,15 @@ abstract final class VideoHttp {
     if (freshType != null) {
       final code = freshType.appCode(firstPage: freshIdx == 0);
       if (code != null) params['fresh_type'] = code;
+    }
+    // 用户禁用的参数（设置 → 推荐流设置 → 自定义 feed 参数）不发送
+    if (channel == RcmdSource.app) {
+      final disabled = Pref.rcmdDisabledParams;
+      if (disabled.isNotEmpty) {
+        for (final name in disabled.split(',')) {
+          params.remove(name.trim());
+        }
+      }
     }
     final fp = account.effectiveFp;
     final res = await Request().get(
