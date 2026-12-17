@@ -2,9 +2,11 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/pages/params_help_page.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/api_type.dart';
+import 'package:PiliPlus/utils/device_env.dart';
 import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +24,12 @@ List<SettingsModel> get privacySettings => [
     title: 'buvid设置',
     leading: Icon(CustomIcons.identifier_circle),
     onTap: _showBuvidDialog,
+  ),
+  NormalModel(
+    title: '参数与设备指纹说明',
+    subtitle: 'build / channel / buvid / fp / UA 各字段含义',
+    leading: const Icon(Icons.help_outline),
+    onTap: (_, _) => Get.to(() => const ParamsHelpPage()),
   ),
   NormalModel(
     onTap: (context, setState) {
@@ -136,6 +144,8 @@ void _showAccountBuvidDialog(
   final fpCtr = TextEditingController(text: account.fpLocal);
   final buildCtr = TextEditingController(text: account.appBuild);
   final channelCtr = TextEditingController(text: account.appChannel);
+  final osVerCtr = TextEditingController(text: account.osVer);
+  var network = account.network;
   var buvidMode = account.buvidMode;
 
   final hexFilter = [
@@ -252,9 +262,41 @@ void _showAccountBuvidDialog(
                   decoration: const InputDecoration(
                     isDense: true,
                     labelText: 'channel',
-                    helperText: '留空用渠道预设（master）',
+                    helperText: '留空用渠道预设（master）；官网直链包为 bili',
                   ),
                   inputFormatters: hexFilter,
+                ),
+                TextField(
+                  controller: osVerCtr,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: 'osVer',
+                    helperText:
+                        'UA 里的 Android 版本（Build.VERSION.RELEASE）；'
+                        '留空 = 自动读取（当前 ${DeviceEnv.osVer}）',
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r"[\d.]")),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text('network', style: theme.textTheme.bodyMedium),
+                    const SizedBox(width: 12),
+                    DropdownButton<String>(
+                      value: network,
+                      isDense: true,
+                      items: const [
+                        DropdownMenuItem(value: '', child: Text('自动')),
+                        DropdownMenuItem(value: '2', child: Text('2 (Wi-Fi)')),
+                        DropdownMenuItem(value: '1', child: Text('1 (移动数据)')),
+                        DropdownMenuItem(value: '0', child: Text('0 (其它/VPN)')),
+                      ],
+                      onChanged: (v) =>
+                          setLocalState(() => network = v ?? ''),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -299,6 +341,8 @@ void _showAccountBuvidDialog(
                 account.fpLocal = fpCtr.text.trim();
                 account.appBuild = buildCtr.text.trim();
                 account.appChannel = channelCtr.text.trim();
+                account.osVer = osVerCtr.text.trim();
+                account.network = network;
                 account.buvidMode = buvidMode;
                 DeviceFp.invalidate();
                 setState();
@@ -318,4 +362,5 @@ void _showAccountBuvidDialog(
   fpCtr.dispose();
   buildCtr.dispose();
   channelCtr.dispose();
+  osVerCtr.dispose();
 }

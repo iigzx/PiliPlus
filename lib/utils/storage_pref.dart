@@ -1039,6 +1039,13 @@ abstract final class Pref {
   static int get buvidMode =>
       _setting.get(SettingBoxKey.buvidMode, defaultValue: 0);
 
+  /// UA 的 osVer 覆盖值；'' = 自动读设备（Build.VERSION.RELEASE）
+  static String get osVer => _setting.get(SettingBoxKey.osVer, defaultValue: '');
+
+  /// UA 的 network 覆盖值；'' = 自动读当前网络（wifi=2 mobile=1 其它=0）
+  static String get network =>
+      _setting.get(SettingBoxKey.network, defaultValue: '');
+
   static SuperChatType get superChatType =>
       SuperChatType.values[_setting.get(
         SettingBoxKey.superChatType,

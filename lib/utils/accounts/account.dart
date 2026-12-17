@@ -3,6 +3,7 @@ import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/grpc_headers.dart';
+import 'package:PiliPlus/utils/device_env.dart';
 import 'package:PiliPlus/utils/device_fp.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -72,6 +73,14 @@ sealed class Account {
   int get buvidMode => throw UnimplementedError();
   set buvidMode(int value) => throw UnimplementedError();
 
+  /// UA 里的 `osVer`（Android 版本号，如 16）；空串 = 自动读设备
+  String get osVer => throw UnimplementedError();
+  set osVer(String value) => throw UnimplementedError();
+
+  /// UA 里的 `network`（2=Wi-Fi 1=移动数据 0=其它）；空串 = 自动读当前网络
+  String get network => throw UnimplementedError();
+  set network(String value) => throw UnimplementedError();
+
   /// 实际发给服务端的 buvid：remote 优先，空则回落 local
   String get effectiveBuvid {
     final remote = buvidRemote;
@@ -115,16 +124,27 @@ sealed class Account {
     return c.isEmpty ? 'master' : c;
   }
 
+  /// 实际发的 `osVer`：账号填了用账号的，否则用设备真实值
+  String get appOsVer {
+    final v = osVer.trim();
+    return v.isEmpty ? DeviceEnv.osVer : v;
+  }
+
+  /// 实际发的 `network`：账号填了用账号的，否则用当前网络类型
+  String get appNetwork {
+    final v = network.trim();
+    return v.isEmpty ? DeviceEnv.network : v;
+  }
+
   /// 该账号 App 端的 User-Agent（和 build / channel / deviceModel 一致）
   ///
   /// 对齐官方 9.x 格式：`BiliDroid/<ver> (email) <ver> os/android
   /// model/<Build.MODEL> mobi_app/android build/<build> channel/<ch>
-  /// innerVer/<build+10> osVer/16 network/0`
-  /// （osVer/network 取真机 RMX6688 的官方抓包值 16 / 0）
+  /// innerVer/<build+10> osVer/<Android RELEASE> network/<2|1|0>`
   String get appUserAgent =>
       'Mozilla/5.0 BiliDroid/$appVersion (bbcallen@gmail.com) $appVersion os/android '
       'model/$deviceModel mobi_app/android build/$appBuildInt channel/$appChannelName '
-      'innerVer/${appBuildInt + 10} osVer/16 network/0';
+      'innerVer/${appBuildInt + 10} osVer/$appOsVer network/$appNetwork';
 
   /// 该账号 App 端的 statistics 参数
   String get appStatistics =>
@@ -244,6 +264,28 @@ class LoginAccount extends Account {
     onChange();
   }
 
+  late String _osVer = '';
+  @override
+  @HiveField(12)
+  String get osVer => _osVer;
+  @override
+  set osVer(String value) {
+    if (_osVer == value) return;
+    _osVer = value;
+    onChange();
+  }
+
+  late String _network = '';
+  @override
+  @HiveField(13)
+  String get network => _network;
+  @override
+  set network(String value) {
+    if (_network == value) return;
+    _network = value;
+    onChange();
+  }
+
   @override
   bool activated = false;
 
@@ -292,6 +334,8 @@ class LoginAccount extends Account {
     if (appBuild.isNotEmpty) 'appBuild': appBuild,
     if (appChannel.isNotEmpty) 'appChannel': appChannel,
     if (buvidMode != 0) 'buvidMode': buvidMode,
+    if (osVer.isNotEmpty) 'osVer': osVer,
+    if (network.isNotEmpty) 'network': network,
   };
 
   late final String _midStr = cookieJar
@@ -314,6 +358,8 @@ class LoginAccount extends Account {
     String? appBuild,
     String? appChannel,
     int? buvidMode,
+    String? osVer,
+    String? network,
   ]) : type = type ?? {} {
     if (buvid != null) _buvid = buvid;
     if (buvidRemote != null) _buvidRemote = buvidRemote;
@@ -323,6 +369,8 @@ class LoginAccount extends Account {
     if (appBuild != null) _appBuild = appBuild;
     if (appChannel != null) _appChannel = appChannel;
     if (buvidMode != null) _buvidMode = buvidMode;
+    if (osVer != null) _osVer = osVer;
+    if (network != null) _network = network;
     cookieJar.setBuvid3();
   }
 
@@ -339,6 +387,8 @@ class LoginAccount extends Account {
     json['appBuild'] as String?,
     json['appChannel'] as String?,
     (json['buvidMode'] as num?)?.toInt(),
+    json['osVer'] as String?,
+    json['network'] as String?,
   );
 
   @override
@@ -443,6 +493,22 @@ class AnonymousAccount extends Account {
   set buvidMode(int value) {
     if (Pref.buvidMode == value) return;
     GStorage.setting.put(SettingBoxKey.buvidMode, value);
+  }
+
+  @override
+  String get osVer => Pref.osVer;
+  @override
+  set osVer(String value) {
+    if (Pref.osVer == value) return;
+    GStorage.setting.put(SettingBoxKey.osVer, value);
+  }
+
+  @override
+  String get network => Pref.network;
+  @override
+  set network(String value) {
+    if (Pref.network == value) return;
+    GStorage.setting.put(SettingBoxKey.network, value);
   }
 
   @override

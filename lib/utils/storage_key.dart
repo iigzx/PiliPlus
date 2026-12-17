@@ -174,6 +174,8 @@ abstract final class SettingBoxKey {
       appBuild = 'appBuild',
       appChannel = 'appChannel',
       buvidMode = 'buvidMode',
+      osVer = 'osVer',
+      network = 'network',
       blockAtOnlyReply = 'blockAtOnlyReply',
       blockReplyAtCount = 'blockReplyAtCount',
       filterIntro = 'filterIntro',
