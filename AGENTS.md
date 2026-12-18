@@ -75,12 +75,15 @@ git push git@github.com:iigzx/PiliPlus.git main
 
 签到插件自己的 API 契约笔记在 `lib/plugin/checkin/README.md`（**这个进仓库**，属于代码文档）。
 
-- 2026-12-15: **App 端推荐和官方差很多的根因是设备指纹是假的**。`video.dart`/`live.dart` 里 `fp_local`/`fp_remote` 写死 64 个 1、`session_id` 写死 `11111111`。官方是真实 fp（`MD5(buvid_remote+model+radio)+时间戳+随机+校验`，持久）、随机 session_id、buvid 优先用 `buvid_remote`（`BuvidHelper.getBuvid()`，remote 来自首次启动的 `POST /x/polymer/buvid/get`）。真机值、算法、方案见 `.fork-docs/FORK.md` 第十节 与 Bilibili-RE `docs/02-架构与组件/03-设备指纹与BUVID.md` §8~§10。**修复方案已与用户确认，尚未实现。**
+- 2026-12-15: **App 端推荐和官方差很多的根因是设备指纹是假的**。`video.dart`/`live.dart` 里 `fp_local`/`fp_remote` 写死 64 个 1、`session_id` 写死 `11111111`。官方是真实 fp（`MD5(buvid_remote+model+radio)+时间戳+随机+校验`，持久）、随机 session_id、buvid 优先用 `buvid_remote`（`BuvidHelper.getBuvid()`，remote 来自首次启动的 `POST /x/polymer/buvid/get`）。真机值、算法、方案见 `.fork-docs/FORK.md` 第十节 与 Bilibili-RE `docs/02-架构与组件/03-设备指纹与BUVID.md` §8~§10。**已实现**：fp/session/buvid_remote（4ecb74f）、per-account UA/statistics（23b57a1）、UA 对齐 9.x 格式（b7f3368）、osVer/network 自动读设备+可覆盖与帮助页（05dedc2）、channel 文案订正（57c2e1f）。
 
 ## 待办
 
-- [ ] **设备信息从真机读取**（当前 `radio` / `model` 是硬编码 + 设置可改，属临时方案）
+- [ ] **设备信息从真机读取**（当前 `radio` / `model` 是硬编码 + 设置可改，属临时方案；`osVer`/`network` 已由 DeviceEnv 自动读，剩下 `model` 可用 `device_info_plus.androidInfo.model`，`radio` 需 Platform Channel）
   - 目标：改成从设备真实读 `Build.MODEL` / `Build.getRadioVersion()`，不再需要用户手填
   - 原因：fp 前 32 位 = `MD5(buvid_remote + model + radio)`，硬编码只对一台机器有效
   - 路径：写 Platform Channel（Android 侧 `Build.MODEL` / `Build.getRadioVersion()`）→ 注入 Dart
   - 详见 `.fork-docs/FORK.md` 第十节
+
+- 2026-12-18: 清数据复测 `channel`（旧抓包跨版本覆盖污染，`environment_prefs/channel_id` 首启写入后不变）：9.24 直链 / HD 2.0.1 / 8.91.1 都是 `master`，6.56 一加/魅族是 `oppo_tv.danmaku.bili_20200623`；`bili` 不可复现已撤回。帮助页和设置文案已订正（57c2e1f）。
+- 待定：HD 渠道预设仍是 2.0.1/build 2001100/model 写死（未更新到 2.5.1/2051100）；`innerVer` 目前一律 `build+10`（8.91.1 实测是 `=build`，只影响用户手动填旧版 build 时）。
