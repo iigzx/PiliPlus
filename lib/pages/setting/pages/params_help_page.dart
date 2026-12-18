@@ -25,7 +25,7 @@ class ParamsHelpPage extends StatelessWidget {
           '• UA 里的 BiliDroid/<ver>、build/<build>\n'
           '• statistics 里的 "version":"9.22.0"\n'
           '• innerVer：9.x 粉版 = build + 10（9220300 → 9220310）；HD 版 = build 本身；'
-          '32 位 8.91.1 实测 = build（不加 10，64 位未验证）',
+          '8.91.1 按位数不同：64 位 = build+10（8911110），32 位 = build（8911100）',
     ),
     (
       '3. channel（分发渠道）',
@@ -81,7 +81,7 @@ class ParamsHelpPage extends StatelessWidget {
           '• network：网络类型 2=Wi-Fi，1=移动数据，0=其它（VPN/以太网/无网）\n'
           '本应用默认自动读取设备的 osVer 与当前网络类型，账号里可手填覆盖。\n'
           '注：HD 2.5.1 的 UA 没有邮箱后重复的版本名，innerVer 也等于 build；'
-          '32 位 8.91.1 有重复版本名但 innerVer = build（64 位未验证）。',
+          '8.91.1 有重复版本名，innerVer 随位数不同（64 位 +10 / 32 位 +0）。',
     ),
     (
       '8. 推荐流自定义参数',

@@ -88,4 +88,4 @@ git push git@github.com:iigzx/PiliPlus.git main
 - 2026-12-18: 清数据复测 `channel`（旧抓包跨版本覆盖污染，`environment_prefs/channel_id` 首启写入后不变）：9.24 直链 / HD 2.0.1 / 8.91.1 都是 `master`，6.56 一加/魅族是 `oppo_tv.danmaku.bili_20200623`；`bili` 不可复现已撤回。帮助页和设置文案已订正（57c2e1f）。
 - 待定：HD 渠道预设仍是 2.0.1/build 2001100/model 写死（未更新到 2.5.1/2051100）；`innerVer` 目前一律 `build+10`（8.91.1 实测是 `=build`，只影响用户手动填旧版 build 时）。
 
-- 2026-12-18: model/radio 真机读取（留空=自动）+ HD 预设更新 2.5.1（build 2051100、UA 无重复版段、innerVer=build）；innerVer 一律 +10 保留（32 位 8.91.1 实测 =build，64 位未验证）。RE 旧抓包目录已打 CHANNEL_TAINTED 标。
+- 2026-12-18: model/radio 真机读取（留空=自动）+ HD 预设更新 2.5.1（build 2051100、UA 无重复版段、innerVer=build）；innerVer 一律 +10 保留（实测 8.91.1 64 位 =build+10（8911110）、32 位 =build（8911100），ABI 相关；64 位默认正确）。RE 旧抓包目录已打 CHANNEL_TAINTED 标。
