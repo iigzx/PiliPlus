@@ -110,6 +110,8 @@ void main() async {
     _initTmpPath(),
     CacheManager.ensureInitialized(),
     ?FontUtils.init(),
+    // 读真机值（model / radio / osVer / network），首屏请求前就绪
+    DeviceEnv.init(),
   ]);
   Get
     ..lazyPut(AccountService.new)
@@ -201,9 +203,6 @@ void main() async {
     runApp(const MyApp());
   }
 
-  // 引擎已 attach，读设备真实值（Build.MODEL / getRadioVersion / RELEASE / 网络类型）；
-  // 完成时会 invalidate fp 缓存
-  DeviceEnv.init();
 
   if (PlatformUtils.isDesktop) {
     final window = WindowManager.instance.getCurrent();

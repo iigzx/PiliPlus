@@ -89,3 +89,5 @@ git push git@github.com:iigzx/PiliPlus.git main
 - 待定：HD 渠道预设仍是 2.0.1/build 2001100/model 写死（未更新到 2.5.1/2051100）；`innerVer` 目前一律 `build+10`（8.91.1 实测是 `=build`，只影响用户手动填旧版 build 时）。
 
 - 2026-12-18: model/radio 真机读取（留空=自动）+ HD 预设更新 2.5.1（build 2051100、UA 无重复版段、innerVer=build）；innerVer 一律 +10 保留（实测 8.91.1 64 位 =build+10（8911110）、32 位 =build（8911100），ABI 相关；64 位默认正确）。RE 旧抓包目录已打 CHANNEL_TAINTED 标。
+
+- 2026-12-18: `DeviceEnv.init()` 改为 main 的 `Future.wait` 里 await（之前 runApp 后 fire-and-forget，首屏请求可能先发出、UA network 用兜底 0；18:21 抓包实证）。
