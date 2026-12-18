@@ -201,7 +201,8 @@ abstract final class VideoHttp {
       ),
       RcmdSource.hd => (
         <String, Object>{
-          'build': 2001100,
+          // HD 2.5.1（清数据实测抓包）
+          'build': 2051100,
           'c_locale': 'zh_CN',
           'mobi_app': 'android_hd',
           's_locale': 'zh_CN',
@@ -209,7 +210,7 @@ abstract final class VideoHttp {
         },
         <String, String>{
           'app-key': 'android_hd',
-          'User-Agent': Constants.userAgent,
+          'User-Agent': account.hdUserAgent,
         },
         Constants.appKey,
         Constants.appSec,
@@ -236,7 +237,7 @@ abstract final class VideoHttp {
       'channel': channel == RcmdSource.app ? account.appChannelName : 'master',
       'column': 2,
       'device': 'phone',
-      'device_name': account.deviceModel,
+      'device_name': account.effectiveDeviceModel,
       'device_type': 0,
       'disable_rcmd': 0,
       'flush': 8,

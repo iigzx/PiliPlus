@@ -79,7 +79,7 @@ git push git@github.com:iigzx/PiliPlus.git main
 
 ## 待办
 
-- [ ] **设备信息从真机读取**（当前 `radio` / `model` 是硬编码 + 设置可改，属临时方案；`osVer`/`network` 已由 DeviceEnv 自动读，剩下 `model` 可用 `device_info_plus.androidInfo.model`，`radio` 需 Platform Channel）
+- [x] **设备信息从真机读取**（已完成）：`DeviceEnv` 读 model（device_info_plus）/ radio（MethodChannel → Build.getRadioVersion）/ osVer（RELEASE）/ network；账号字段留空 = 自动、填了 = 覆盖。
   - 目标：改成从设备真实读 `Build.MODEL` / `Build.getRadioVersion()`，不再需要用户手填
   - 原因：fp 前 32 位 = `MD5(buvid_remote + model + radio)`，硬编码只对一台机器有效
   - 路径：写 Platform Channel（Android 侧 `Build.MODEL` / `Build.getRadioVersion()`）→ 注入 Dart
@@ -87,3 +87,5 @@ git push git@github.com:iigzx/PiliPlus.git main
 
 - 2026-12-18: 清数据复测 `channel`（旧抓包跨版本覆盖污染，`environment_prefs/channel_id` 首启写入后不变）：9.24 直链 / HD 2.0.1 / 8.91.1 都是 `master`，6.56 一加/魅族是 `oppo_tv.danmaku.bili_20200623`；`bili` 不可复现已撤回。帮助页和设置文案已订正（57c2e1f）。
 - 待定：HD 渠道预设仍是 2.0.1/build 2001100/model 写死（未更新到 2.5.1/2051100）；`innerVer` 目前一律 `build+10`（8.91.1 实测是 `=build`，只影响用户手动填旧版 build 时）。
+
+- 2026-12-18: model/radio 真机读取（留空=自动）+ HD 预设更新 2.5.1（build 2051100、UA 无重复版段、innerVer=build）；innerVer 一律 +10 保留（32 位 8.91.1 实测 =build，64 位未验证）。RE 旧抓包目录已打 CHANNEL_TAINTED 标。

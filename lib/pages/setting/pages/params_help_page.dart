@@ -25,7 +25,7 @@ class ParamsHelpPage extends StatelessWidget {
           '• UA 里的 BiliDroid/<ver>、build/<build>\n'
           '• statistics 里的 "version":"9.22.0"\n'
           '• innerVer：9.x 粉版 = build + 10（9220300 → 9220310）；HD 版 = build 本身；'
-          '8.91.1 实测 = build（不加 10），旧版规则可能因版本而异',
+          '32 位 8.91.1 实测 = build（不加 10，64 位未验证）',
     ),
     (
       '3. channel（分发渠道）',
@@ -64,6 +64,7 @@ class ParamsHelpPage extends StatelessWidget {
           '  + 2 位校验                    // 前 62 位按字节求和 % 256\n'
           '官方生成一次后持久复用；请求头 fp_local 和 fp_remote 发同一个值。\n'
           'model = Build.MODEL（如 RMX6688），radio = Build.getRadioVersion()（逗号原样）。\n'
+          '两者留空时自动读取真机（device_info_plus / 原生 Build.getRadioVersion()），也可手填覆盖。\n'
           '改 buvid / model / radio 后，旧的 fp 前 32 位会与新参数对不上，建议点 fp 旁的骰子重算。\n'
           '留空 = 每次按当前参数自动生成。\n\n'
           'session_id：4 字节随机 → 8 位 hex，每个进程启动生成一次，与 fp 无关。',
@@ -79,8 +80,8 @@ class ParamsHelpPage extends StatelessWidget {
           '• osVer：Android 版本 Build.VERSION.RELEASE（Android 16 → 16）\n'
           '• network：网络类型 2=Wi-Fi，1=移动数据，0=其它（VPN/以太网/无网）\n'
           '本应用默认自动读取设备的 osVer 与当前网络类型，账号里可手填覆盖。\n'
-          '注：HD 2.x 的 UA 没有邮箱后重复的版本名，innerVer 也等于 build；'
-          '8.91.1 有重复版本名但 innerVer = build。',
+          '注：HD 2.5.1 的 UA 没有邮箱后重复的版本名，innerVer 也等于 build；'
+          '32 位 8.91.1 有重复版本名但 innerVer = build（64 位未验证）。',
     ),
     (
       '8. 推荐流自定义参数',

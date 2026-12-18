@@ -5,8 +5,24 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager.LayoutParams
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        // 设备真实值：Build.getRadioVersion() 只能在原生层取（DeviceEnv 用）
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.example.piliplus/device"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "radioVersion" -> result.success(Build.getRadioVersion() ?: "")
+                else -> result.notImplemented()
+            }
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (AndroidHelper.isFoldable) {

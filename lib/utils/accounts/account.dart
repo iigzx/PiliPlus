@@ -94,8 +94,8 @@ sealed class Account {
     if (custom.isNotEmpty) return custom;
     return DeviceFp.cached(
       buvid: effectiveBuvid,
-      model: deviceModel,
-      radio: radioVersion,
+      model: effectiveDeviceModel,
+      radio: effectiveRadioVersion,
     );
   }
 
@@ -124,6 +124,18 @@ sealed class Account {
     return c.isEmpty ? 'master' : c;
   }
 
+  /// 实际用的设备型号：账号填了用账号的，否则用设备真实 `Build.MODEL`
+  String get effectiveDeviceModel {
+    final v = deviceModel.trim();
+    return v.isEmpty ? DeviceEnv.model : v;
+  }
+
+  /// 实际用的基带版本：账号填了用账号的，否则用设备真实 `Build.getRadioVersion()`
+  String get effectiveRadioVersion {
+    final v = radioVersion.trim();
+    return v.isEmpty ? DeviceEnv.radio : v;
+  }
+
   /// 实际发的 `osVer`：账号填了用账号的，否则用设备真实值
   String get appOsVer {
     final v = osVer.trim();
@@ -143,12 +155,21 @@ sealed class Account {
   /// innerVer/<build+10> osVer/<Android RELEASE> network/<2|1|0>`
   String get appUserAgent =>
       'Mozilla/5.0 BiliDroid/$appVersion (bbcallen@gmail.com) $appVersion os/android '
-      'model/$deviceModel mobi_app/android build/$appBuildInt channel/$appChannelName '
+      'model/$effectiveDeviceModel mobi_app/android build/$appBuildInt channel/$appChannelName '
       'innerVer/${appBuildInt + 10} osVer/$appOsVer network/$appNetwork';
 
   /// 该账号 App 端的 statistics 参数
   String get appStatistics =>
       '{"appId":1,"platform":3,"version":"$appVersion","abtest":""}';
+
+  /// HD 平板渠道（android_hd 2.5.1）的 User-Agent。
+  ///
+  /// 实测 HD 2.5.1：没有 9.x 粉版那个「邮箱后重复版本号」段；`innerVer = build`
+  /// （2051100，不 +10）；`channel/master`。
+  String get hdUserAgent =>
+      'Mozilla/5.0 BiliDroid/2.5.1 (bbcallen@gmail.com) os/android '
+      'model/$effectiveDeviceModel mobi_app/android_hd build/2051100 channel/master '
+      'innerVer/2051100 osVer/$appOsVer network/$appNetwork';
 
   const Account();
 }
@@ -196,7 +217,7 @@ class LoginAccount extends Account {
     onChange();
   }
 
-  late String _deviceModel = DeviceFp.defaultModel;
+  late String _deviceModel = '';
   @override
   @HiveField(6)
   String get deviceModel => _deviceModel;
@@ -208,7 +229,7 @@ class LoginAccount extends Account {
     onChange();
   }
 
-  late String _radioVersion = DeviceFp.defaultRadio;
+  late String _radioVersion = '';
   @override
   @HiveField(7)
   String get radioVersion => _radioVersion;
@@ -328,8 +349,8 @@ class LoginAccount extends Account {
     'buvid': buvid,
     'type': type.map((i) => i.index).toList(),
     if (buvidRemote.isNotEmpty) 'buvidRemote': buvidRemote,
-    if (deviceModel != DeviceFp.defaultModel) 'deviceModel': deviceModel,
-    if (radioVersion != DeviceFp.defaultRadio) 'radioVersion': radioVersion,
+    if (deviceModel.isNotEmpty) 'deviceModel': deviceModel,
+    if (radioVersion.isNotEmpty) 'radioVersion': radioVersion,
     if (fpLocal.isNotEmpty) 'fpLocal': fpLocal,
     if (appBuild.isNotEmpty) 'appBuild': appBuild,
     if (appChannel.isNotEmpty) 'appChannel': appChannel,

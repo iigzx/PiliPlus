@@ -105,8 +105,6 @@ void main() async {
     DeviceUtils.exitApp();
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
-  // 读设备真实 Android 版本 / 网络类型（官方 UA 的 osVer / network），不阻塞启动
-  DeviceEnv.init();
   await Future.wait([
     _initDownPath(),
     _initTmpPath(),
@@ -202,6 +200,10 @@ void main() async {
   } else {
     runApp(const MyApp());
   }
+
+  // 引擎已 attach，读设备真实值（Build.MODEL / getRadioVersion / RELEASE / 网络类型）；
+  // 完成时会 invalidate fp 缓存
+  DeviceEnv.init();
 
   if (PlatformUtils.isDesktop) {
     final window = WindowManager.instance.getCurrent();

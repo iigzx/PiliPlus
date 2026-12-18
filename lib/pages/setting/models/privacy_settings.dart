@@ -200,19 +200,23 @@ void _showAccountBuvidDialog(
                 ),
                 TextField(
                   controller: modelCtr,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     labelText: 'model',
-                    helperText: 'Build.MODEL，fp 计算用（大写）',
+                    helperText:
+                        'Build.MODEL（fp / UA / device_name 用）；'
+                        '留空 = 自动读取真机（当前 ${DeviceEnv.model}）',
                   ),
                   inputFormatters: hexFilter,
                 ),
                 TextField(
                   controller: radioCtr,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
                     labelText: 'radio',
-                    helperText: 'Build.getRadioVersion()，逗号原样保留',
+                    helperText:
+                        'Build.getRadioVersion()，逗号原样保留；'
+                        '留空 = 自动读取真机（当前 ${DeviceEnv.radio}）',
                   ),
                   inputFormatters: radioFilter,
                 ),
@@ -231,10 +235,10 @@ void _showAccountBuvidDialog(
                             ? remoteCtr.text.trim()
                             : buvidCtr.text.trim();
                         final md = modelCtr.text.trim().isEmpty
-                            ? DeviceFp.defaultModel
+                            ? DeviceEnv.model
                             : modelCtr.text.trim();
                         final rd = radioCtr.text.trim().isEmpty
-                            ? DeviceFp.defaultRadio
+                            ? DeviceEnv.radio
                             : radioCtr.text.trim();
                         fpCtr.text = DeviceFp.generate(
                           buvid: bv,
@@ -332,12 +336,9 @@ void _showAccountBuvidDialog(
                 Get.back();
                 account.buvid = buvidCtr.text.trim();
                 account.buvidRemote = remoteCtr.text.trim();
-                account.deviceModel = modelCtr.text.trim().isEmpty
-                    ? DeviceFp.defaultModel
-                    : modelCtr.text.trim();
-                account.radioVersion = radioCtr.text.trim().isEmpty
-                    ? DeviceFp.defaultRadio
-                    : radioCtr.text.trim();
+                // 留空 = 自动读真机（DeviceEnv.model / radio）
+                account.deviceModel = modelCtr.text.trim();
+                account.radioVersion = radioCtr.text.trim();
                 account.fpLocal = fpCtr.text.trim();
                 account.appBuild = buildCtr.text.trim();
                 account.appChannel = channelCtr.text.trim();

@@ -1017,15 +1017,13 @@ abstract final class Pref {
   static String get buvidRemote =>
       _setting.get(SettingBoxKey.buvidRemote, defaultValue: '');
 
-  static String get deviceModel => _setting.get(
-    SettingBoxKey.deviceModel,
-    defaultValue: DeviceFp.defaultModel,
-  );
+  /// 留空 = 自动读取真机 Build.MODEL（DeviceEnv.model）
+  static String get deviceModel =>
+      _setting.get(SettingBoxKey.deviceModel, defaultValue: '');
 
-  static String get radioVersion => _setting.get(
-    SettingBoxKey.radioVersion,
-    defaultValue: DeviceFp.defaultRadio,
-  );
+  /// 留空 = 自动读取真机 Build.getRadioVersion()（DeviceEnv.radio）
+  static String get radioVersion =>
+      _setting.get(SettingBoxKey.radioVersion, defaultValue: '');
 
   static String get fpLocal =>
       _setting.get(SettingBoxKey.fpLocal, defaultValue: '');
