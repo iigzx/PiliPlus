@@ -24,17 +24,19 @@ class ParamsHelpPage extends StatelessWidget {
           '• 版本名（version）→ 9.22.0\n'
           '• UA 里的 BiliDroid/<ver>、build/<build>\n'
           '• statistics 里的 "version":"9.22.0"\n'
-          '• innerVer：粉版 = build + 10（9220300 → 9220310）；HD 版 = build 本身',
+          '• innerVer：9.x 粉版 = build + 10（9220300 → 9220310）；HD 版 = build 本身；'
+          '8.91.1 实测 = build（不加 10），旧版规则可能因版本而异',
     ),
     (
       '3. channel（分发渠道）',
       'channel 是安装包的分发渠道字符串，不是「官方/非官方」的标识，也不等于 mobi_app。\n'
-          '已知取值：\n'
-          '• master — 官方主包（pack/android64/.../iBiliPlayer-release-*.apk 等）\n'
-          '• bili — 官网直下载包（latest/android64/iBiliPlayer-bili.apk）\n'
-          '• oppo_tv.danmaku.bili_20200623 — OPPO 定制/渠道包\n'
+          '清数据后实测的取值：\n'
+          '• master — 官方主包 / 官网直链包（9.24 直链、HD 2.0.1、8.91.1 32 位均为此值）\n'
+          '• oppo_tv.danmaku.bili_20200623 — OPPO 渠道包（6.56 一加/魅族定制包实测也是此值）\n'
+          '• bili — 仅在旧抓包出现过一次，清数据后未能复现\n'
           '• 各厂商预装包（小米/华为/vivo/荣耀/三星/一加/魅族…）各有自己的渠道串\n'
-          '留空 = 默认 master。已证实影响推荐流内容的是 mobi_app，channel 是否影响未验证。',
+          '注意：channel 首次启动写入 environment_prefs（channel_id），覆盖安装不会变，\n'
+          '测包必须清数据。留空 = 默认 master。影响推荐流内容的是 mobi_app，channel 是否影响未验证。',
     ),
     (
       '4. mobi_app（渠道线，决定内容）',
@@ -77,7 +79,8 @@ class ParamsHelpPage extends StatelessWidget {
           '• osVer：Android 版本 Build.VERSION.RELEASE（Android 16 → 16）\n'
           '• network：网络类型 2=Wi-Fi，1=移动数据，0=其它（VPN/以太网/无网）\n'
           '本应用默认自动读取设备的 osVer 与当前网络类型，账号里可手填覆盖。\n'
-          '注：HD 2.x 的 UA 没有邮箱后重复的版本名，innerVer 也等于 build。',
+          '注：HD 2.x 的 UA 没有邮箱后重复的版本名，innerVer 也等于 build；'
+          '8.91.1 有重复版本名但 innerVer = build。',
     ),
     (
       '8. 推荐流自定义参数',

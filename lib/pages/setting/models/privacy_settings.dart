@@ -262,7 +262,7 @@ void _showAccountBuvidDialog(
                   decoration: const InputDecoration(
                     isDense: true,
                     labelText: 'channel',
-                    helperText: '留空用渠道预设（master）；官网直链包为 bili',
+                    helperText: '留空用渠道预设（master）；实测官方直链包也是 master',
                   ),
                   inputFormatters: hexFilter,
                 ),
